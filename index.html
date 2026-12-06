@@ -548,6 +548,10 @@ body.pc .hl-list{display:grid;grid-template-columns:1fr 1fr}body.pc .hl-row:nth-
 .kr-done{display:block;border-left:5px solid var(--g1)}.kr-done-h{font-weight:700;color:var(--g1)}.kr-act{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.kr-act .btn{text-decoration:none;display:grid;place-items:center}
 .kr-err{display:block;border-left:5px solid var(--err)}.kr-err b{color:var(--err)}
 .kr-h{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 2px;border-top:1px solid var(--rule);color:inherit;text-decoration:none;font-size:14px}.kr-h small{color:var(--sub);flex:none}
+.kr-photos{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.kr-ph{position:relative}.kr-ph img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block}
+.kr-ph button{position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:14px;cursor:pointer}
+.kr-add{display:flex;align-items:center;justify-content:center;min-height:48px;margin-top:6px;border:1px dashed var(--brand);border-radius:var(--r-s);color:var(--brand);font-weight:700;background:var(--soft);cursor:pointer}
+.kr-more{margin-top:12px;border-top:1px solid var(--rule);padding-top:8px}.kr-more summary{cursor:pointer;font-size:14px;color:var(--brand);font-weight:700;padding:6px 0}
 .kr-dates{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.kr-dates label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:12px;color:var(--sub);white-space:nowrap}.kr-dates input{width:100%;min-width:0;box-sizing:border-box}
 .wk-head{display:flex;align-items:center;gap:6px;margin-bottom:6px}.wk-head b{font-size:16px;min-width:7.5em;text-align:center}.wk-head .link{font-size:22px;padding:0 10px;min-height:36px}.wk-head .small{font-size:12px;margin-left:auto}
 .wk-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}.wk-w span{font-size:11px;color:var(--sub);padding:2px 0}
@@ -763,6 +767,8 @@ async function demoApi(p){
   await new Promise(r => setTimeout(r, 250));
   if (p.app === 'kiroku') return { maxLevel:4, sheetUrl:'#', text:'【災害情報 11/4 08:20 確認】', line:{ name:'JR筑肥線', status:'遅延：大雨の影響で、一部列車に遅れが出ています。', at:'11/4 08:10' },
     areas:[{ name:'糸島市', level:'レベル4', warnings:'レベル4土砂災害危険警報、レベル2大雨注意報、強風注意報', rain1h:13.5, rain24h:102, reportAt:'11/4 07:34' }, { name:'福岡市（西区を含む）', level:'レベル3', warnings:'レベル3大雨警報、雷注意報', rain1h:5.5, rain24h:73.5, reportAt:'11/4 07:34' }] };
+  if (p.app === 'kirokuOptions') return { lists:{}, recent:[{ at:'12/6 14:20', who:'石橋', kind:'警報 大雨 レベル3', text:'駐車場に水たまり。早帰りを決定', photos:2 }] };
+  if (p.app === 'kirokuAdd') { await new Promise(r => setTimeout(r, 600)); return { message:'No.12 として記録しました（写真' + JSON.parse(p.files).length + '枚）' }; }
   if (p.app === 'kirokuReport') { await new Promise(r => setTimeout(r, 800)); return { url:'#' }; }
   if (p.app === 'train') return { at:'11/4 08:15', lines:[{ name:'JR筑肥線', ok:false, status:'列車遅延', detail:'大雨の影響で、筑前前原〜唐津駅間の一部列車に遅れが出ています。', link:'https://www.jrkyushu.co.jp/trains/info/' }] };
   if (p.app === 'jusetsuInfo') return { template:'重要事項説明書（ひな形）', names:['大原 里奈','坂東 麻衣子','平山 菜々'], recent:[{ at:'2026/10/01 10:20', name:'坂東 麻衣子', staff:'石橋 強', date:'令和8年10月1日', url:'#' }] };
@@ -5960,7 +5966,7 @@ function kirokuHtml(j){
   if ((j.areas || []).every(calmArea) && calmLine) {
     const rain = (j.areas || []).filter(a => Number(a.rain24h) > 0).map(a => esc(a.name.replace(/（.*）/, '')) + ' 24時間 ' + esc(a.rain24h) + 'mm').join('・');
     return `<div class="train ok"><div class="train-h"><b>${(j.areas || []).map(a => esc(a.name.replace(/（.*）/, ''))).join('・') || '警報'}</b><span class="train-st">警報・注意報なし</span></div>
-      <div class="train-d">${j.line ? esc(j.line.name) + '：平常運転' : ''}${rain ? '　雨量 ' + rain : ''}</div></div>` + kirokuFoot(j) + kirokuRep();
+      <div class="train-d">${j.line ? esc(j.line.name) + '：平常運転' : ''}${rain ? '　雨量 ' + rain : ''}</div></div>` + kirokuFoot(j) + kirokuRecBox() + kirokuRep();
   }
   const areas = (j.areas || []).map(a => {
     const rain = a.rain1h !== '' && a.rain1h != null ? `1時間雨量 ${esc(a.rain1h)}mm／24時間 ${esc(a.rain24h)}mm` : '';
@@ -5971,7 +5977,7 @@ function kirokuHtml(j){
   }).join('');
   const line = j.line ? `<div class="train ${/^平常/.test(j.line.status) ? 'ok' : 'ng'}"><div class="train-h"><b>${esc(j.line.name)}</b><span class="train-st">${esc(String(j.line.status).split('：')[0])}</span></div>
     ${String(j.line.status).indexOf('：') > 0 ? `<div class="train-d">${esc(String(j.line.status).split('：').slice(1).join('：'))}</div>` : ''}<div class="train-f"><span>${esc(j.line.at || '')} 時点</span></div></div>` : '';
-  return areas + line + kirokuFoot(j) + kirokuRep();
+  return areas + line + kirokuFoot(j) + kirokuRecBox() + kirokuRep();
 }
 function kirokuFoot(j){
   return `<div class="train-f" style="margin:0 2px 6px"><span>${esc(j.text ? String(j.text).split('\n')[0].replace(/[【】]/g, '') : '')}</span>${j.sheetUrl ? `<a class="link" style="padding:0" href="${esc(j.sheetUrl)}" target="_blank" rel="noopener">記録簿を開く</a>` : ''}</div>`;
@@ -6040,6 +6046,66 @@ function krHist(){
   const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? m + '分前' : m < 1440 ? Math.round(m / 60) + '時間前' : Math.round(m / 1440) + '日前'; };
   box.innerHTML = h.length ? `<div class="kr-lab" style="margin-top:14px">最近作った報告書（この端末）</div>${h.map(x => `<a class="kr-h" href="${esc(x.url)}" target="_blank" rel="noopener"><span>📄 ${esc(x.label)}</span><small>${ago(x.at)}</small></a>`).join('')}` : '';
 }
+
+/* ===== 災害の状況をアプリから記録（写真つき）→ 記録簿の「記録」タブ ===== */
+let KR_OPT = null;
+function kirokuRecBox(){
+  return `<section class="kr" style="margin-bottom:8px"><div class="kr-head"><span class="kr-ic" aria-hidden="true">✍</span><div><h3>状況を記録する</h3>
+      <p>現地の様子・施設の体制・対応したことを、写真つきで記録簿に残せます。経過報告にも自動で入ります。</p></div></div>
+    <button class="btn p wide" id="krRec" style="margin-top:12px">＋ 今の状況を記録する</button>
+    <div id="krRecent"></div></section>`;
+}
+async function krRecBind(){
+  if (!$('krRec')) return;
+  $('krRec').onclick = () => openKirokuForm();
+  try { KR_OPT = await api({ app:'kirokuOptions' }); krRecentDraw(); } catch (e) { /* 選択肢が読めなくても入力はできる */ }
+}
+function krRecentDraw(){
+  const box = $('krRecent'); if (!box || !KR_OPT) return;
+  const r = (KR_OPT.recent || []).slice(0, 5);
+  box.innerHTML = r.length ? `<div class="kr-lab" style="margin-top:14px">最近の記録</div>${r.map(x => `<div class="kr-h" style="cursor:default"><span><b style="font-weight:700">${esc(x.at)}</b>　${esc(x.kind || '')}${x.photos ? '　📷' + x.photos : ''}<br><small style="color:var(--sub)">${esc((x.who ? x.who + '：' : '') + String(x.text || '').slice(0, 40))}</small></span></div>`).join('')}` : '';
+}
+function openKirokuForm(){
+  const L = (KR_OPT && KR_OPT.lists) || {};
+  const def = { '情報の種類': ['注意報','警報','危険警報','特別警報','避難情報（市町村）','その他'], '対象地域': ['糸島市','福岡市西区','糸島市・福岡市西区の両方'], '災害の種別': ['大雨','土砂災害','暴風','強風','地震','その他'], '警戒レベル': ['レベル1','レベル2','レベル3','レベル4','レベル5'], '施設の体制': ['平常','注意体制','警戒体制','非常体制','避難実施'], '筑肥線の運行状況': ['平常どおり','遅延','運転見合わせ','運休（計画運休を含む）','運転再開'] };
+  const list = k => (L[k] && L[k].length ? L[k] : def[k]) || [];
+  const now = jst().toISOString().slice(0, 16);
+  const val = {}, photos = [];
+  const chips = (k, many) => `<div class="kr-lab">${k}</div><div class="chips" data-k="${esc(k)}">${list(k).map(o => `<button type="button" class="chip mini" data-v="${esc(o)}" aria-pressed="false" style="--gc:var(--brand)">${esc(o)}</button>`).join('')}</div>`;
+  openSheet('状況を記録する', `
+    <label class="js-f"><span>日時</span><input id="kr_at" class="in" type="datetime-local" value="${now}"></label>
+    <div class="kr-lab">写真（6枚まで）</div>
+    <div class="kr-photos" id="kr_ph"></div>
+    <label class="kr-add">📷 写真を撮る・選ぶ<input type="file" accept="image/*" multiple id="kr_file" hidden></label>
+    <label class="js-f" style="margin-top:12px"><span>現地の状況（天候・周辺の様子）</span><textarea id="kr_gen" class="in" rows="3" placeholder="例：雨が強くなり、駐車場に水たまり。裏の斜面から水が流れている"></textarea></label>
+    ${chips('施設の体制')}
+    <label class="js-f" style="margin-top:12px"><span>対応内容・連絡事項</span><textarea id="kr_act" class="in" rows="3" placeholder="例：14時に早帰りを決定。家族へ連絡、送迎を前倒し"></textarea></label>
+    <details class="kr-more"><summary>気象情報・筑肥線も記録する</summary>
+      ${chips('情報の種類')}${chips('災害の種別')}${chips('警戒レベル')}${chips('対象地域')}${chips('筑肥線の運行状況')}
+    </details>`,
+    `<button class="btn s" id="kr_cancel">やめる</button><button class="btn p" id="kr_save">記録する</button>`, 'g3');
+  $('bsBody').querySelectorAll('.chips[data-k]').forEach(g => g.querySelectorAll('[data-v]').forEach(b => b.onclick = () => {
+    const k = g.dataset.k, on = b.getAttribute('aria-pressed') !== 'true';
+    g.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', 'false'));
+    b.setAttribute('aria-pressed', String(on)); val[k] = on ? b.dataset.v : '';
+  }));
+  const drawPh = () => {
+    $('kr_ph').innerHTML = photos.map((p, i) => `<div class="kr-ph"><img src="${p.dataUrl}" alt="写真${i + 1}"><button type="button" data-rm="${i}" aria-label="写真${i + 1}を外す">✕</button></div>`).join('');
+    $('kr_ph').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { photos.splice(Number(b.dataset.rm), 1); drawPh(); });
+  };
+  $('kr_file').onchange = async e => {
+    for (const f of [...e.target.files].slice(0, 6 - photos.length)) { try { photos.push(await shrinkImage(f, 1280)); } catch (x) { toast(x.message); } }
+    e.target.value = ''; drawPh();
+  };
+  $('kr_cancel').onclick = closeSheet;
+  $('kr_save').onclick = () => {
+    const d = { ...val, '記録日時': $('kr_at').value.replace('T', ' ').replace(/-/g, '/'), '現地の状況（天候・周辺の様子）': $('kr_gen').value.trim(), '対応内容・連絡事項': $('kr_act').value.trim() };
+    if (!d['現地の状況（天候・周辺の様子）'] && !d['対応内容・連絡事項'] && !photos.length && !Object.values(val).some(Boolean)) { toast('何か1つ入れてください（写真だけでも記録できます）'); return; }
+    runAction(() => apiPost({ app:'kirokuAdd', data: JSON.stringify(d), files: JSON.stringify(photos.map(p => ({ b64: p.b64, mime: p.mime }))) }),
+      () => { api({ app:'kirokuOptions' }).then(j => { KR_OPT = j; krRecentDraw(); }).catch(() => {}); });
+  };
+}
+
 async function loadKiroku(){
   if (!signedIn() || !$('kirokuBox')) return;
   const token = viewToken;
@@ -6047,7 +6113,7 @@ async function loadKiroku(){
     const j = await api({ app:'kiroku' });
     if (token !== viewToken || !$('kirokuBox')) return;
     $('kirokuBox').innerHTML = kirokuHtml(j);
-    krBind();
+    krBind(); krRecBind();
   } catch (e) {
     if (token === viewToken && $('kirokuBox')) $('kirokuBox').innerHTML = `<div class="box small">災害情報記録簿を読み込めませんでした（${esc(e.message)}）</div>`;
   }
