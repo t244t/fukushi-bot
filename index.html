@@ -748,6 +748,9 @@ function demoAttend(p){
 }
 async function demoApi(p){
   await new Promise(r => setTimeout(r, 250));
+  if (p.app === 'kiroku') return { maxLevel:4, sheetUrl:'#', text:'【災害情報 11/4 08:20 確認】', line:{ name:'JR筑肥線', status:'遅延：大雨の影響で、一部列車に遅れが出ています。', at:'11/4 08:10' },
+    areas:[{ name:'糸島市', level:'レベル4', warnings:'レベル4土砂災害危険警報、レベル2大雨注意報、強風注意報', rain1h:13.5, rain24h:102, reportAt:'11/4 07:34' }, { name:'福岡市（西区を含む）', level:'レベル3', warnings:'レベル3大雨警報、雷注意報', rain1h:5.5, rain24h:73.5, reportAt:'11/4 07:34' }] };
+  if (p.app === 'kirokuReport') { await new Promise(r => setTimeout(r, 800)); return { url:'#' }; }
   if (p.app === 'train') return { at:'11/4 08:15', lines:[{ name:'JR筑肥線', ok:false, status:'列車遅延', detail:'大雨の影響で、筑前前原〜唐津駅間の一部列車に遅れが出ています。', link:'https://www.jrkyushu.co.jp/trains/info/' }] };
   if (p.app === 'jusetsuInfo') return { template:'重要事項説明書（ひな形）', names:['大原 里奈','坂東 麻衣子','平山 菜々'], recent:[{ at:'2026/10/01 10:20', name:'坂東 麻衣子', staff:'石橋 強', date:'令和8年10月1日', url:'#' }] };
   if (p.app === 'jusetsuSetup') return { message:'ひな形を登録しました' };
@@ -5924,6 +5927,7 @@ function showBosai(){
   setTop({ title:'糸島の防災情報・リンク', back:true });
   $('view').innerHTML = `<div style="padding-top:12px">
     <div class="note">災害のときは、まず「まもるくん」で避難所の開設状況を、「糸島市Webマップ」で今いる場所の危険を確かめましょう。</div>
+    ${isMember() ? '' : `<div class="sec-title">いまの警報・雨量（災害情報記録簿）</div><div id="kirokuBox"><div class="box small">読み込んでいます…</div></div>`}
     ${BOSAI_LINKS.map(x => `<a class="list-item bs-link" href="${esc(x.u)}" ${/^tel:/.test(x.u) ? '' : 'target="_blank" rel="noopener"'} style="color:inherit;text-decoration:none;--gc:var(--g2)">
       <span class="bs-lic" aria-hidden="true">${x.ic}</span><div class="main"><div class="t">${esc(x.t)}</div><div class="m">${esc(x.d)}</div>${x.b ? `<div class="small" style="color:var(--g2);font-weight:700;margin-top:4px">${esc(x.b)} ›</div>` : ''}</div>${/^tel:/.test(x.u) ? '' : ICON.chev}</a>`).join('')}
     <div class="sec-title">このアプリの中で</div>
@@ -5931,6 +5935,46 @@ function showBosai(){
     ${isMember() ? '' : `<a class="list-item" href="#/stock" style="color:inherit;text-decoration:none;--gc:var(--g3)"><div class="main"><div class="t">災害時の備蓄品・備えチェック</div><div class="m">事業所の備蓄を、首相官邸のチェックリストと照らし合わせ</div></div>${ICON.chev}</a>`}
     <a class="list-item" href="#/bosai/bag" style="color:inherit;text-decoration:none;--gc:var(--g3)"><div class="main"><div class="t">わたしの持ち出し袋チェック</div><div class="m">自分や家族の持ち出し袋を確認</div></div>${ICON.chev}</a>
     <p class="small" style="margin-top:14px">出典：糸島市役所 危機管理課「糸島市防災お役立ち情報」「糸島市Webマップ」、福岡県「ふくおか防災ナビ・まもるくん」</p></div>`;
+  if (!isMember()) setTimeout(loadKiroku, 0);
+}
+
+/* 災害情報記録簿（別のスプレッドシート）の自動記録から、いまの警報・雨量・筑肥線を表示。管理者は経過報告レポートを作れる */
+function kirokuHtml(j){
+  const lv = a => Number(String(a.level || '').replace('レベル', '')) || 0;
+  const areas = (j.areas || []).map(a => {
+    const rain = a.rain1h !== '' && a.rain1h != null ? `1時間雨量 ${esc(a.rain1h)}mm・24時間 ${esc(a.rain24h)}mm` : '';
+    return `<div class="train ${lv(a) >= 3 ? 'ng' : lv(a) ? 'unk' : 'ok'}"><div class="train-h"><b>${esc(a.name)}</b><span class="train-st">${esc(a.level || (a.warnings === 'なし' ? '警報・注意報なし' : ''))}</span></div>
+      ${a.warnings && a.warnings !== 'なし' ? `<div class="train-d">${esc(a.warnings)}</div>` : ''}
+      <div class="train-f"><span>${rain}</span><span>${a.reportAt ? '気象庁発表 ' + esc(a.reportAt) : ''}</span></div></div>`;
+  }).join('');
+  const line = j.line ? `<div class="train ${/^平常/.test(j.line.status) ? 'ok' : 'ng'}"><div class="train-h"><b>${esc(j.line.name)}</b><span class="train-st">${esc(String(j.line.status).split('：')[0])}</span></div>
+    ${String(j.line.status).indexOf('：') > 0 ? `<div class="train-d">${esc(String(j.line.status).split('：').slice(1).join('：'))}</div>` : ''}<div class="train-f"><span>${esc(j.line.at || '')} 時点</span></div></div>` : '';
+  const rep = isAdmin() ? `<div class="box" style="margin-top:6px"><b>経過報告レポートを作る</b>
+      <div class="small" style="margin:4px 0 8px">記録簿の「記録」と「自動記録」から、Googleドキュメントの報告書を作ります。できた報告書は自由に直せます。</div>
+      <div style="display:flex;gap:8px"><label class="js-f" style="flex:1"><span>はじめの日</span><input id="krS" type="date" value="${ymd()}"></label><label class="js-f" style="flex:1"><span>おわりの日（空なら今まで）</span><input id="krE" type="date"></label></div>
+      <div class="at-row"><button class="btn s" id="krMake">レポートを作る</button></div><div id="krOut"></div></div>` : '';
+  return areas + line + `<div class="train-f" style="margin:0 2px 6px"><span>${esc(j.text ? String(j.text).split('\n')[0].replace(/[【】]/g, '') : '')}</span>${j.sheetUrl ? `<a class="link" style="padding:0" href="${esc(j.sheetUrl)}" target="_blank" rel="noopener">記録簿を開く</a>` : ''}</div>` + rep;
+}
+async function loadKiroku(){
+  if (!signedIn() || !$('kirokuBox')) return;
+  const token = viewToken;
+  try {
+    const j = await api({ app:'kiroku' });
+    if (token !== viewToken || !$('kirokuBox')) return;
+    $('kirokuBox').innerHTML = kirokuHtml(j);
+    if ($('krMake')) $('krMake').onclick = async () => {
+      const s = $('krS').value, e = $('krE').value;
+      if (!s) { toast('はじめの日を選んでください'); return; }
+      $('krMake').disabled = true; $('krOut').innerHTML = '<div class="small" style="margin-top:8px">作っています…（10秒ほど）</div>';
+      try {
+        const r = await api({ app:'kirokuReport', start: s.replace(/-/g, '/') + ' 00:00', end: e ? e.replace(/-/g, '/') + ' 23:59' : '' });
+        $('krOut').innerHTML = `<a class="btn p wide" style="margin-top:8px" href="${esc(r.url)}" target="_blank" rel="noopener">できたレポートを開く</a>`;
+      } catch (err) { $('krOut').innerHTML = `<div class="small" style="margin-top:8px;color:var(--err)">作れませんでした（${esc(err.message)}）</div>`; }
+      $('krMake').disabled = false;
+    };
+  } catch (e) {
+    if (token === viewToken && $('kirokuBox')) $('kirokuBox').innerHTML = `<div class="box small">災害情報記録簿を読み込めませんでした（${esc(e.message)}）</div>`;
+  }
 }
 
 /* ③ わたしの持ち出し袋チェック（この端末に保存） */
