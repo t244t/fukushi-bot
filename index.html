@@ -536,7 +536,19 @@ body.pc .hl-list{display:grid;grid-template-columns:1fr 1fr}body.pc .hl-row:nth-
 .eis-d{border-radius:8px;height:34px;display:flex;align-items:center;justify-content:center;font-size:13px;margin:1px}
 .eis-d.ok{background:var(--g1);color:#fff}.eis-d.ng{background:var(--err);color:#fff;font-weight:700}.eis-d.cl{background:var(--soft);color:var(--sub)}
 .eis-d.miss{box-shadow:inset 0 0 0 2px var(--warn)}.eis-d.today{outline:2px solid var(--brand);outline-offset:-2px;font-weight:700}
-.kr-dates{display:grid;grid-template-columns:1fr 1fr;gap:8px}.kr-dates label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:13px;color:var(--sub)}.kr-dates input{width:100%;min-width:0;box-sizing:border-box}
+.kr{background:var(--paper);border-radius:var(--r-m);padding:16px;margin-top:8px}
+.kr-head{display:flex;gap:12px;align-items:flex-start}.kr-ic{font-size:26px;line-height:1;width:44px;height:44px;border-radius:12px;background:var(--soft);display:grid;place-items:center;flex:none}
+.kr-head h3{margin:0;font-size:17px}.kr-head p{margin:4px 0 0;font-size:13px;color:var(--sub);line-height:1.6}
+.kr-lab{font-size:12px;font-weight:700;color:var(--sub);margin:14px 0 6px;letter-spacing:.04em}
+.kr-seg{display:flex;flex-wrap:wrap;gap:6px}.kr-seg button{flex:1 1 auto;min-height:40px;padding:6px 12px;border:1px solid var(--rule);border-radius:999px;background:var(--soft);font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
+.kr-seg button[aria-checked="true"]{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700}
+.kr-sum{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--soft);font-size:14px;line-height:1.6}.kr-days{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--brand);color:#fff;font-size:12px;font-weight:700}
+.kr-inc{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;font-size:12px;color:var(--sub)}.kr-inc b{font-weight:500;padding:2px 8px;border:1px solid var(--rule);border-radius:999px;color:var(--ink)}
+.kr-busy,.kr-done,.kr-err{display:flex;gap:12px;align-items:center;margin-top:12px;padding:12px;border-radius:12px;background:var(--soft)}.kr-busy .spin{width:28px;height:28px;border-width:3px;margin:0;flex:none}
+.kr-done{display:block;border-left:5px solid var(--g1)}.kr-done-h{font-weight:700;color:var(--g1)}.kr-act{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.kr-act .btn{text-decoration:none;display:grid;place-items:center}
+.kr-err{display:block;border-left:5px solid var(--err)}.kr-err b{color:var(--err)}
+.kr-h{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 2px;border-top:1px solid var(--rule);color:inherit;text-decoration:none;font-size:14px}.kr-h small{color:var(--sub);flex:none}
+.kr-dates{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.kr-dates label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:12px;color:var(--sub);white-space:nowrap}.kr-dates input{width:100%;min-width:0;box-sizing:border-box}
 .wk-head{display:flex;align-items:center;gap:6px;margin-bottom:6px}.wk-head b{font-size:16px;min-width:7.5em;text-align:center}.wk-head .link{font-size:22px;padding:0 10px;min-height:36px}.wk-head .small{font-size:12px;margin-left:auto}
 .wk-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}.wk-w span{font-size:11px;color:var(--sub);padding:2px 0}
 .wk-d{border:0;background:none;font:inherit;color:inherit;border-radius:10px;min-height:42px;padding:4px 0 2px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:14px}
@@ -5966,14 +5978,67 @@ function kirokuFoot(j){
 }
 function kirokuRep(){
   if (!isAdmin()) return '';
-  const day = n => { const d = jst(); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
-  return `<div class="box" style="margin-top:6px"><b>経過報告レポートを作る</b>
-      <div class="small" style="margin:4px 0 8px">記録簿の「記録」と「自動記録」から、Googleドキュメントの報告書を作ります。できた報告書は自由に直せます。</div>
-      <div class="small" style="margin-bottom:4px">いつからの分を作るか（押すと、はじめの日が入ります）</div>
-      <div class="chips" id="krQuick" style="margin-bottom:6px">${[['今日', 0], ['昨日から', 1], ['3日前から', 3], ['1週間前から', 7]].map(([t, n]) => `<button type="button" class="chip mini" data-d="${day(n)}" aria-pressed="${n === 0}">${t}</button>`).join('')}</div>
-      <div class="kr-dates"><label><span>はじめの日</span><input id="krS" class="in" type="date" value="${day(0)}"></label><label><span>おわりの日</span><input id="krE" class="in" type="date"></label></div>
-      <div class="small" style="margin-top:4px">おわりの日が空のときは、今までの分で作ります。</div>
-      <div class="at-row"><button class="btn s" id="krMake">レポートを作る</button></div><div id="krOut"></div></div>`;
+  return `<section class="kr" aria-labelledby="krTitle">
+    <div class="kr-head"><span class="kr-ic" aria-hidden="true">📄</span><div><h3 id="krTitle">経過報告レポート</h3>
+      <p>記録簿の「記録」と「自動記録」から、Googleドキュメントの報告書を作ります。できたあとは自由に直せます。</p></div></div>
+    <div class="kr-lab">期間</div>
+    <div class="kr-seg" id="krQuick" role="radiogroup" aria-label="期間">${KR_PRESETS.map((x, i) => `<button type="button" role="radio" data-i="${i}" aria-checked="false">${x[0]}</button>`).join('')}</div>
+    <div class="kr-dates" id="krDates" hidden><label><span>はじめの日</span><input id="krS" class="in" type="date"></label><label><span>おわりの日（空＝今まで）</span><input id="krE" class="in" type="date"></label></div>
+    <div class="kr-sum" id="krSum"></div>
+    <div class="kr-inc"><span>含まれる内容</span><b>警報・注意報の推移</b><b>雨量</b><b>JR筑肥線</b><b>記録した出来事</b></div>
+    <button class="btn p wide" id="krMake" style="margin-top:12px">レポートを作る</button>
+    <div id="krOut" aria-live="polite"></div>
+    <div id="krHist"></div></section>`;
+}
+const KR_PRESETS = [['今日', 0], ['昨日から', 1], ['3日前から', 3], ['1週間前から', 7], ['日付を選ぶ', -1]];
+const krDay = n => { const d = jst(); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+const krFmt = v => { const d = new Date(v + 'T00:00:00'); return (d.getMonth() + 1) + '/' + d.getDate() + '（' + '日月火水木金土'[d.getDay()] + '）'; };
+function krBind(){
+  if (!$('krQuick')) return;
+  let pi = 0;
+  const sum = () => {
+    const s = $('krS').value, e = $('krE').value;
+    if (!s) { $('krSum').innerHTML = '<span style="color:var(--err)">はじめの日を選んでください</span>'; return; }
+    const end = e || krDay(0), days = Math.round((new Date(end) - new Date(s)) / 864e5) + 1;
+    $('krSum').innerHTML = days < 1 ? '<span style="color:var(--err)">おわりの日が、はじめの日より前になっています</span>'
+      : `<b>${krFmt(s)} 0:00</b> から <b>${e ? krFmt(e) + ' 23:59' : '今まで'}</b>　<span class="kr-days">${days}日間</span>`;
+  };
+  const pick = i => {
+    pi = i;
+    $('krQuick').querySelectorAll('[data-i]').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.i) === i)));
+    const n = KR_PRESETS[i][1];
+    $('krDates').hidden = n >= 0;
+    if (n >= 0) { $('krS').value = krDay(n); $('krE').value = ''; }
+    else if (!$('krS').value) $('krS').value = krDay(0);
+    sum();
+  };
+  $('krQuick').querySelectorAll('[data-i]').forEach(b => b.onclick = () => pick(Number(b.dataset.i)));
+  $('krS').oninput = $('krE').oninput = sum;
+  pick(0); krHist();
+  $('krMake').onclick = async () => {
+    const s = $('krS').value, e = $('krE').value;
+    if (!s) { toast('はじめの日を選んでください'); return; }
+    if (e && e < s) { toast('おわりの日が、はじめの日より前になっています'); return; }
+    const label = krFmt(s) + '〜' + (e ? krFmt(e) : '今まで');
+    $('krMake').disabled = true; $('krMake').textContent = '作っています…';
+    $('krOut').innerHTML = `<div class="kr-busy"><span class="spin" aria-hidden="true"></span><div><b>${esc(label)}の報告書を作っています</b><div class="small">記録簿を読み取って、Googleドキュメントにまとめています（10〜20秒ほど）</div></div></div>`;
+    try {
+      const r = await api({ app:'kirokuReport', start: s.replace(/-/g, '/') + ' 00:00', end: e ? e.replace(/-/g, '/') + ' 23:59' : '' });
+      const h = LS.get('fb_kr_hist', []) || [];
+      h.unshift({ label, url: r.url, at: Date.now() }); LS.set('fb_kr_hist', h.slice(0, 5));
+      $('krOut').innerHTML = `<div class="kr-done"><div class="kr-done-h">✓ 報告書ができました</div><div class="small">${esc(label)}</div>
+        <div class="kr-act"><a class="btn p" href="${esc(r.url)}" target="_blank" rel="noopener">開く</a><button class="btn s" id="krCopy">コピー</button></div></div>`;
+      $('krCopy').onclick = async () => { try { await navigator.clipboard.writeText(r.url); toast('リンクをコピーしました'); } catch (x) { msgSheet('報告書のリンク', r.url); } };
+      krHist();
+    } catch (err) { $('krOut').innerHTML = `<div class="kr-err"><b>作れませんでした</b><div class="small">${esc(err.message)}</div><div class="small">少し待ってから、もう一度押してください。</div></div>`; }
+    $('krMake').disabled = false; $('krMake').textContent = 'レポートを作る';
+  };
+}
+function krHist(){
+  const box = $('krHist'); if (!box) return;
+  const h = LS.get('fb_kr_hist', []) || [];
+  const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? m + '分前' : m < 1440 ? Math.round(m / 60) + '時間前' : Math.round(m / 1440) + '日前'; };
+  box.innerHTML = h.length ? `<div class="kr-lab" style="margin-top:14px">最近作った報告書（この端末）</div>${h.map(x => `<a class="kr-h" href="${esc(x.url)}" target="_blank" rel="noopener"><span>📄 ${esc(x.label)}</span><small>${ago(x.at)}</small></a>`).join('')}` : '';
 }
 async function loadKiroku(){
   if (!signedIn() || !$('kirokuBox')) return;
@@ -5982,21 +6047,7 @@ async function loadKiroku(){
     const j = await api({ app:'kiroku' });
     if (token !== viewToken || !$('kirokuBox')) return;
     $('kirokuBox').innerHTML = kirokuHtml(j);
-    if ($('krQuick')) {
-      const sync = () => $('krQuick').querySelectorAll('[data-d]').forEach(b => b.setAttribute('aria-pressed', b.dataset.d === $('krS').value));
-      $('krQuick').querySelectorAll('[data-d]').forEach(b => b.onclick = () => { $('krS').value = b.dataset.d; sync(); });
-      $('krS').onchange = sync;
-    }
-    if ($('krMake')) $('krMake').onclick = async () => {
-      const s = $('krS').value, e = $('krE').value;
-      if (!s) { toast('はじめの日を選んでください'); return; }
-      $('krMake').disabled = true; $('krOut').innerHTML = '<div class="small" style="margin-top:8px">作っています…（10秒ほど）</div>';
-      try {
-        const r = await api({ app:'kirokuReport', start: s.replace(/-/g, '/') + ' 00:00', end: e ? e.replace(/-/g, '/') + ' 23:59' : '' });
-        $('krOut').innerHTML = `<a class="btn p wide" style="margin-top:8px" href="${esc(r.url)}" target="_blank" rel="noopener">できたレポートを開く</a>`;
-      } catch (err) { $('krOut').innerHTML = `<div class="small" style="margin-top:8px;color:var(--err)">作れませんでした（${esc(err.message)}）</div>`; }
-      $('krMake').disabled = false;
-    };
+    krBind();
   } catch (e) {
     if (token === viewToken && $('kirokuBox')) $('kirokuBox').innerHTML = `<div class="box small">災害情報記録簿を読み込めませんでした（${esc(e.message)}）</div>`;
   }
