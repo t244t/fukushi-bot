@@ -536,6 +536,7 @@ body.pc .hl-list{display:grid;grid-template-columns:1fr 1fr}body.pc .hl-row:nth-
 .eis-d{border-radius:8px;height:34px;display:flex;align-items:center;justify-content:center;font-size:13px;margin:1px}
 .eis-d.ok{background:var(--g1);color:#fff}.eis-d.ng{background:var(--err);color:#fff;font-weight:700}.eis-d.cl{background:var(--soft);color:var(--sub)}
 .eis-d.miss{box-shadow:inset 0 0 0 2px var(--warn)}.eis-d.today{outline:2px solid var(--brand);outline-offset:-2px;font-weight:700}
+.kr-dates{display:grid;grid-template-columns:1fr 1fr;gap:8px}.kr-dates label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:13px;color:var(--sub)}.kr-dates input{width:100%;min-width:0;box-sizing:border-box}
 .wk-head{display:flex;align-items:center;gap:6px;margin-bottom:6px}.wk-head b{font-size:16px;min-width:7.5em;text-align:center}.wk-head .link{font-size:22px;padding:0 10px;min-height:36px}.wk-head .small{font-size:12px;margin-left:auto}
 .wk-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}.wk-w span{font-size:11px;color:var(--sub);padding:2px 0}
 .wk-d{border:0;background:none;font:inherit;color:inherit;border-radius:10px;min-height:42px;padding:4px 0 2px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:14px}
@@ -5941,19 +5942,38 @@ function showBosai(){
 /* 災害情報記録簿（別のスプレッドシート）の自動記録から、いまの警報・雨量・筑肥線を表示。管理者は経過報告レポートを作れる */
 function kirokuHtml(j){
   const lv = a => Number(String(a.level || '').replace('レベル', '')) || 0;
+  const calmArea = a => !lv(a) && (!a.warnings || a.warnings === 'なし');
+  const calmLine = !j.line || /^平常/.test(j.line.status);
+  // 何も出ていないときは1行にまとめる（リンク集がすぐ見えるように）
+  if ((j.areas || []).every(calmArea) && calmLine) {
+    const rain = (j.areas || []).filter(a => Number(a.rain24h) > 0).map(a => esc(a.name.replace(/（.*）/, '')) + ' 24時間 ' + esc(a.rain24h) + 'mm').join('・');
+    return `<div class="train ok"><div class="train-h"><b>${(j.areas || []).map(a => esc(a.name.replace(/（.*）/, ''))).join('・') || '警報'}</b><span class="train-st">警報・注意報なし</span></div>
+      <div class="train-d">${j.line ? esc(j.line.name) + '：平常運転' : ''}${rain ? '　雨量 ' + rain : ''}</div></div>` + kirokuFoot(j) + kirokuRep();
+  }
   const areas = (j.areas || []).map(a => {
-    const rain = a.rain1h !== '' && a.rain1h != null ? `1時間雨量 ${esc(a.rain1h)}mm・24時間 ${esc(a.rain24h)}mm` : '';
+    const rain = a.rain1h !== '' && a.rain1h != null ? `1時間雨量 ${esc(a.rain1h)}mm／24時間 ${esc(a.rain24h)}mm` : '';
     return `<div class="train ${lv(a) >= 3 ? 'ng' : lv(a) ? 'unk' : 'ok'}"><div class="train-h"><b>${esc(a.name)}</b><span class="train-st">${esc(a.level || (a.warnings === 'なし' ? '警報・注意報なし' : ''))}</span></div>
       ${a.warnings && a.warnings !== 'なし' ? `<div class="train-d">${esc(a.warnings)}</div>` : ''}
-      <div class="train-f"><span>${rain}</span><span>${a.reportAt ? '気象庁発表 ' + esc(a.reportAt) : ''}</span></div></div>`;
+      ${rain ? `<div class="train-d" style="font-weight:700">☔ ${rain}</div>` : ''}
+      ${a.reportAt ? `<div class="train-f"><span>気象庁発表 ${esc(a.reportAt)}</span></div>` : ''}</div>`;
   }).join('');
   const line = j.line ? `<div class="train ${/^平常/.test(j.line.status) ? 'ok' : 'ng'}"><div class="train-h"><b>${esc(j.line.name)}</b><span class="train-st">${esc(String(j.line.status).split('：')[0])}</span></div>
     ${String(j.line.status).indexOf('：') > 0 ? `<div class="train-d">${esc(String(j.line.status).split('：').slice(1).join('：'))}</div>` : ''}<div class="train-f"><span>${esc(j.line.at || '')} 時点</span></div></div>` : '';
-  const rep = isAdmin() ? `<div class="box" style="margin-top:6px"><b>経過報告レポートを作る</b>
+  return areas + line + kirokuFoot(j) + kirokuRep();
+}
+function kirokuFoot(j){
+  return `<div class="train-f" style="margin:0 2px 6px"><span>${esc(j.text ? String(j.text).split('\n')[0].replace(/[【】]/g, '') : '')}</span>${j.sheetUrl ? `<a class="link" style="padding:0" href="${esc(j.sheetUrl)}" target="_blank" rel="noopener">記録簿を開く</a>` : ''}</div>`;
+}
+function kirokuRep(){
+  if (!isAdmin()) return '';
+  const day = n => { const d = jst(); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+  return `<div class="box" style="margin-top:6px"><b>経過報告レポートを作る</b>
       <div class="small" style="margin:4px 0 8px">記録簿の「記録」と「自動記録」から、Googleドキュメントの報告書を作ります。できた報告書は自由に直せます。</div>
-      <div style="display:flex;gap:8px"><label class="js-f" style="flex:1"><span>はじめの日</span><input id="krS" type="date" value="${ymd()}"></label><label class="js-f" style="flex:1"><span>おわりの日（空なら今まで）</span><input id="krE" type="date"></label></div>
-      <div class="at-row"><button class="btn s" id="krMake">レポートを作る</button></div><div id="krOut"></div></div>` : '';
-  return areas + line + `<div class="train-f" style="margin:0 2px 6px"><span>${esc(j.text ? String(j.text).split('\n')[0].replace(/[【】]/g, '') : '')}</span>${j.sheetUrl ? `<a class="link" style="padding:0" href="${esc(j.sheetUrl)}" target="_blank" rel="noopener">記録簿を開く</a>` : ''}</div>` + rep;
+      <div class="small" style="margin-bottom:4px">いつからの分を作るか（押すと、はじめの日が入ります）</div>
+      <div class="chips" id="krQuick" style="margin-bottom:6px">${[['今日', 0], ['昨日から', 1], ['3日前から', 3], ['1週間前から', 7]].map(([t, n]) => `<button type="button" class="chip mini" data-d="${day(n)}" aria-pressed="${n === 0}">${t}</button>`).join('')}</div>
+      <div class="kr-dates"><label><span>はじめの日</span><input id="krS" class="in" type="date" value="${day(0)}"></label><label><span>おわりの日</span><input id="krE" class="in" type="date"></label></div>
+      <div class="small" style="margin-top:4px">おわりの日が空のときは、今までの分で作ります。</div>
+      <div class="at-row"><button class="btn s" id="krMake">レポートを作る</button></div><div id="krOut"></div></div>`;
 }
 async function loadKiroku(){
   if (!signedIn() || !$('kirokuBox')) return;
@@ -5962,6 +5982,11 @@ async function loadKiroku(){
     const j = await api({ app:'kiroku' });
     if (token !== viewToken || !$('kirokuBox')) return;
     $('kirokuBox').innerHTML = kirokuHtml(j);
+    if ($('krQuick')) {
+      const sync = () => $('krQuick').querySelectorAll('[data-d]').forEach(b => b.setAttribute('aria-pressed', b.dataset.d === $('krS').value));
+      $('krQuick').querySelectorAll('[data-d]').forEach(b => b.onclick = () => { $('krS').value = b.dataset.d; sync(); });
+      $('krS').onchange = sync;
+    }
     if ($('krMake')) $('krMake').onclick = async () => {
       const s = $('krS').value, e = $('krE').value;
       if (!s) { toast('はじめの日を選んでください'); return; }
