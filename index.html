@@ -3557,12 +3557,13 @@ function pfPersonIdx(fields){
 }
 const pfSkip = f => f.hidden || f.type === 'date' || f.type === 'datetime' || f.type === 'image' || /タイムスタンプ|作成日|記入日|実施日|面談日|開催日|日付/.test(f.label);
 async function prefillCheck(person){
-  const box = $('pfBox'); if (!box || !F || F.edit) return;
+  let box = $('pfBox'); if (!box || !F || F.edit) return;
   if (!person) { box.innerHTML = ''; return; }
   const sheet = F.sheet, pi = pfPersonIdx(F.fields), token = viewToken;
   let j;
   try { j = await api({ app:'lastRecord', sheet, person }); } catch (e) { return; }
   if (token !== viewToken || !F || F.sheet !== sheet || String(F.values[pi] || '').trim() !== person) return;
+  box = $('pfBox'); if (!box) return;   // 待っている間に画面が描き直されたときは、今の欄を使う
   if (!j.found) { box.innerHTML = `<div class="note small">${esc(person)} さんの前回の記録はありません（はじめての記録です）。</div>`; return; }
   const others = F.fields.filter(f => f.index !== pi && !pfSkip(f) && String(F.values[f.index] ?? '').trim() !== '');
   const apply = () => {
@@ -3571,15 +3572,17 @@ async function prefillCheck(person){
     F.fields.forEach(f => { if (f.index === pi || pfSkip(f)) return; const x = j.values[f.index]; if (x !== undefined && x !== '' && x !== null) v[f.index] = x; });
     renderForm(sheet, F.fields, v);
     saveDraft(); updateProgress();
-    $('pfBox').innerHTML = `<div class="note">✓ ${esc(person)} さんの前回の記録（${esc(j.date || j.row + '行目')}）の内容を入れました。日付は今日のまま、変わったところだけ直してください。
+    const b2 = $('pfBox'); if (!b2) return;
+    b2.innerHTML = `<div class="note">✓ ${esc(person)} さんの前回の記録（${esc(j.date || j.row + '行目')}）の内容を入れました。日付は今日のまま、変わったところだけ直してください。
       <div style="margin-top:6px"><button class="link" id="pfUndo">入れる前に戻す</button></div></div>`;
-    $('pfUndo').onclick = () => { renderForm(sheet, F.fields, PF_UNDO); saveDraft(); updateProgress(); $('pfBox').innerHTML = ''; };
+    const u = b2.querySelector('#pfUndo');
+    if (u) u.onclick = () => { renderForm(sheet, F.fields, PF_UNDO); saveDraft(); updateProgress(); const b3 = $('pfBox'); if (b3) b3.innerHTML = ''; };
   };
   if (PF_AUTO.test(sheet) && !others.length) return apply();
   box.innerHTML = `<div class="note">${esc(person)} さんの前回の記録があります（${esc(j.date || '')}${j.count > 1 ? '・全' + j.count + '件' : ''}）。
     <button class="btn s wide" id="pfApply" style="margin-top:8px">前回の内容を入れる</button>
     ${others.length ? '<div class="small" style="margin-top:4px">今入力している欄は、前回の内容で上書きされます。</div>' : ''}</div>`;
-  $('pfApply').onclick = apply;
+  const btn = box.querySelector('#pfApply'); if (btn) btn.onclick = apply;
 }
 
 /* ===== 選んだ内容によって出す欄（例：欠席理由が「その他」のときだけ、理由を書く欄） =====
