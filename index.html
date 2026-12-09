@@ -6044,6 +6044,8 @@ function krBind(){
     $('krMake').disabled = false; $('krMake').textContent = 'レポートを作る';
   };
 }
+// 報告書のURL（open?id=… の形もある）を /document/d/ID/edit の形にそろえる
+function docUrlD(u){ const m = String(u || '').match(/\/d\/([-\w]{25,})/) || String(u || '').match(/[?&]id=([-\w]{25,})/); return m ? 'https://docs.google.com/document/d/' + m[1] + '/edit' : u; }
 function krHist(){
   const box = $('krHist'); if (!box) return;
   const h = LS.get('fb_kr_hist', []) || [];
@@ -6055,7 +6057,7 @@ function krHist(){
     openSheet('報告書を消しますか？', `<p class="small">${esc(x.label)} の経過報告</p><p class="small">「一覧から外す」は、この画面の一覧から外すだけです（報告書は残ります）。「ゴミ箱へ」は Google ドライブのゴミ箱に移します（30日以内なら戻せます）。</p>`,
       `<button class="btn s" id="hxList">一覧から外す</button><button class="btn p" id="hxTrash" style="--gc:var(--err);background:var(--err);border-color:var(--err)">ゴミ箱へ</button>`);
     $('hxList').onclick = () => { closeSheet(); drop(); };
-    $('hxTrash').onclick = () => runAction(() => apiPost({ app:'kirokuAdd', data: JSON.stringify({ _op:'trashReport', _url: x.url }), files:'[]' }), drop);
+    $('hxTrash').onclick = () => runAction(() => apiPost({ app:'kirokuAdd', data: JSON.stringify({ _op:'trashReport', _url: docUrlD(x.url) }), files:'[]' }), drop);
   });
 }
 
