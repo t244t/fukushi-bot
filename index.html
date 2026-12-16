@@ -5388,27 +5388,30 @@ function editBookRow(r){
 /* サイドメニュー：使う場面ごとのカテゴリー。カテゴリーは開け閉めでき、開いている状態は覚える（今の画面のカテゴリーは自動で開く） */
 function drawerItems(){
   const a = isAdmin(), m = isMember();
-  const it = (href, label, sub) => ({ href, label, sub });
+  const it = (href, label, sub, ic) => ({ href, label, sub, ic });
+  // '*'＝カテゴリーに入れず、いつも見える項目（よく使うもの）。''＝区切り線の下に並べるだけ
   if (m) return [
-    ['毎日', '🕘', [it('#/attend', '出退勤'), ME && ME.name ? it('#/book/' + encodeURIComponent(ME.name), '自分の出勤簿') : null]],
+    ['*', '', [it('#/attend', '出退勤', '', '🕘'), ME && ME.name ? it('#/book/' + encodeURIComponent(ME.name), '自分の出勤簿', '', '📅') : null]],
     ['見る', '📖', [it('#/manual', '緊急・対応マニュアル'), it('#/info', '情報')]],
     ['', '', [it('#/settings', '設定')]]
   ];
   return [
-    ['毎日', '🕘', [it('#/attend', '出退勤', '出勤・退勤・連絡'), it('#/', '記録する', '帳票の入力'), it('#/drafts', '履歴', '送った記録・下書き'), it('#/work', 'やること')]],
-    ['利用者', '🧑‍🤝‍🧑', [it('#/deadlines', '利用者の期限・カレンダー'), it('#/sougei', '送迎の予定とアラーム', '送迎30分前に担当へ通知'), it('#/quarantine', '感染症の待機期間'),
-      a ? it('#/admin/jusetsu', '重要事項説明書（署名）', '契約時にタッチ・マウスで署名') : null, a ? it('#/admin/roster', '名簿の管理', '利用者・スタッフの登録と確認') : null]],
-    a ? ['出勤・実績', '📅', [it('#/admin/attend', '出退勤の一覧'), it('#/books', '出勤簿'), it('#/admin/jisseki', '実績記録のチェック', '手書きの実績記録を写真・PDFで読み取り'),
-      it('#/admin/jigai', '施設外就労（報告書・請求）'), it('#/admin/monthly', '月別集計')]] : null,
-    ['店舗・作業', '🏪', [it('#/eisei', '衛生管理の記録', '店舗のHACCP・事業所の衛生'), it('#/info/ukeoi', '請負業務報告'), a ? it('#/info/mendan', '店舗面談の記録') : null]],
-    ['連絡・安全', '📣', [it('#/contact', '連絡', '安否確認・行事・会議'), a ? it('#/contact/broadcast', '一斉連絡') : null, it('#/manual', '緊急・対応マニュアル', 'ケガ・火災・地震・虐待・苦情など'),
-      it('#/info/shelter', 'ハザードマップ・避難場所'), it('#/bosai', '糸島の防災情報・リンク', '市のハザードマップ・防災ポータル・まもるくん'), it('#/stock', '災害時の備蓄品', '在庫・備えチェック'), it('#/bosai/bag', 'わたしの持ち出し袋チェック')]],
-    a ? ['届出・報告', '🗂', [it('#/admin/gimu', '減算・義務のチェック', '虐待防止・身体拘束・BCP・感染症・情報公表'), it('#/admin/kasan', '加算の届出（正式な様式）', '送迎実績・勤務形態・届出書'),
+    ['*', '', [it('#/attend', '出退勤', '出勤・退勤・連絡', '🕘'), it('#/', '記録する', '帳票の入力', '✏️'), it('#/work', 'やること', '', '✅')]],
+    ['記録', '📝', [it('#/drafts', '履歴・下書き', '送った記録・下書き'), it('#/info/ukeoi', '請負業務報告'), a ? it('#/info/mendan', '店舗面談の記録') : null]],
+    ['利用者', '🧑‍🤝‍🧑', [it('#/deadlines', '期限・カレンダー'), it('#/sougei', '送迎の予定とアラーム', '送迎30分前に担当へ通知'), it('#/quarantine', '感染症の待機期間'),
+      a ? it('#/admin/jusetsu', '重要事項説明書（署名）', '契約時にタッチ・マウスで署名') : null]],
+    a ? ['勤怠・実績', '📅', [it('#/admin/attend', '出退勤の一覧'), it('#/books', '出勤簿'), it('#/admin/jisseki', '実績記録のチェック', '手書きの実績記録を写真・PDFで読み取り'),
+      it('#/admin/jigai', '施設外就労', '報告書・請求'), it('#/admin/monthly', '月別集計')]] : null,
+    ['衛生', '🧼', [it('#/eisei', '衛生管理の記録', '店舗のHACCP・事業所の衛生')]],
+    ['連絡', '📣', [it('#/contact', '連絡', '安否確認・行事・会議'), a ? it('#/contact/broadcast', '一斉連絡') : null]],
+    ['防災・緊急', '🛟', [it('#/manual', '緊急・対応マニュアル', 'ケガ・火災・地震・虐待・苦情など'), it('#/bosai', '防災情報・ハザードマップ', '警報・避難場所・市の防災ポータル'),
+      it('#/stock', '災害時の備蓄品', '在庫・備えチェック'), it('#/bosai/bag', 'わたしの持ち出し袋チェック')]],
+    a ? ['届出・点検', '🗂', [it('#/admin/gimu', '減算・義務のチェック', '虐待防止・身体拘束・BCP・感染症・情報公表'), it('#/admin/kasan', '加算の届出', '送迎実績・勤務形態・届出書'),
       it('#/admin/shogu', '処遇改善加算 計画書の準備', '見込額・要件・職場環境等の取組'), it('#/admin/tenken', '運営指導 自己点検表')]] : null,
-    ['情報', 'ℹ️', [it('#/info', '情報', '熱中症・避難所・研修動画など')]],
-    a ? ['見守り', '🩺', [it('#/admin/health', '動作の見守り', '定期実行・エラー・毎月の控え')]] : null,
-    ['', '', [it('#/settings', '設定')]]
-  ].filter(Boolean);
+    ['', '', [a ? null : it('#/settings', '設定')]],
+    a ? ['管理', '⚙️', [it('#/admin/roster', '名簿の管理', '利用者・スタッフの登録と確認'), it('#/admin/health', '動作の見守り', '定期実行・エラー・毎月の控え'), it('#/settings', '設定')]] : null,
+    ['', '', [it('#/info', '情報', '熱中症・避難所・研修動画など')]]
+  ].filter(Boolean).filter(([, , list]) => list.some(Boolean));
 }
 const drIsCur = (href, cur) => href === cur || (href !== '#/' && cur.startsWith(href + '/'));
 function fillDrawer(){
@@ -5416,20 +5419,21 @@ function fillDrawer(){
   $('drHome').setAttribute('href', isMember() ? '#/attend' : '#/');
   $('drHome').onclick = () => closeDrawer();
   $('drWho').innerHTML = ME && ME.name ? esc(ME.name) + ' さん' + (isAdmin() ? '<span class="admin-mark">管理者</span>' : '') : '';
-  const open = LS.get('fb_dr_open', null) || { '毎日': true };
+  const open = LS.get('fb_dr_open', null) || {};
   // 今の画面がいちばん合う項目を1つだけ選ぶ（#/admin/kasan と #/admin のような重なりを避ける）
   let best = '';
   drawerItems().forEach(([, , list]) => list.filter(Boolean).forEach(x => { if (drIsCur(x.href, cur) && x.href.length > best.length) best = x.href; }));
   $('drBody').innerHTML = drawerItems().map(([g, ic, list]) => {
     const items = list.filter(Boolean);
     const links = items.map(x => `<a class="dr-item" href="${x.href}"${x.href === best ? ' aria-current="page"' : ''}><span>${esc(x.label)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span></a>`).join('');
+    if (g === '*') return items.map(x => `<a class="dr-item dr-one dr-pin" href="${x.href}"${x.href === best ? ' aria-current="page"' : ''}><span class="dr-ic" aria-hidden="true">${x.ic || ''}</span><span><b>${esc(x.label)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span></a>`).join('') + '<div class="dr-sep"></div>';
     if (!g) return `<div class="dr-sep"></div>${links}`;
     if (items.length === 1) { const x = items[0]; return `<a class="dr-item dr-one" href="${x.href}"${x.href === best ? ' aria-current="page"' : ''}><span class="dr-ic" aria-hidden="true">${ic}</span><span><b>${esc(x.label)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span></a>`; }
     const on = open[g] || items.some(x => x.href === best);
     return `<details class="dr-grp" data-g="${esc(g)}"${on ? ' open' : ''}><summary class="dr-sec"><span class="dr-ic" aria-hidden="true">${ic}</span><span class="dr-gl">${esc(g)}</span><span class="dr-n">${items.length}</span></summary>${links}</details>`;
   }).join('');
   $('drBody').querySelectorAll('a').forEach(x => x.onclick = () => closeDrawer());
-  $('drBody').querySelectorAll('.dr-grp').forEach(d => d.ontoggle = () => { const o = LS.get('fb_dr_open', null) || { '毎日': true }; o[d.dataset.g] = d.open; LS.set('fb_dr_open', o); });
+  $('drBody').querySelectorAll('.dr-grp').forEach(d => d.ontoggle = () => { const o = LS.get('fb_dr_open', null) || {}; o[d.dataset.g] = d.open; LS.set('fb_dr_open', o); });
 }
 function openDrawer(){
   fillDrawer();
