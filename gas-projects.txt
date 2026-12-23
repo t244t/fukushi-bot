@@ -1,4 +1,4 @@
 # フォルダ名 スクリプトID デプロイID（スペース区切りでなくカンマ区切り、未設定なら -）
 # p1＝福祉ボットくん本体（画面が使う AKfycbyPzn… は v133）／p2＝勤怠打刻システム（LINE Webhook）
-p1 1vS8cjW4qemfQzdVEaxxFEyq7hryvZ5ikAM7oP2QmoBiZTNQu7UQvMbJu -
+p1 1vS8cjW4qemfQzdVEaxxFEyq7hryvZ5ikAM7oP2QmoBiZTNQu7UQvMbJu AKfycbyPznpZt8AAQ5-K1ZGfDol4YUTaJ323lp7aHeaj2RfM08fEyIEBq-qgUgTfqrsFGDEF
 p2 16xnY_25poESD_ciEUAT4mUJ_dxIjdb7MwZaOxxA6-BUfRHzSyNDPX1JR AKfycbz3I2QOsRyQ-D4DZgfbxeJRO7CQbDzLwdVqT-EzfOQTFzDZJIJGJQJs8pMmlX93KxY-
