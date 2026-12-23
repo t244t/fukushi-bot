@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>勤怠打刻システム | ファームパーク伊都国</title>
+  <style>
+    :root {
+      --primary-color: #2e7d32;
+      --bg-gradient: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
+    }
+    
+    body {
+      font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+      background: var(--bg-gradient);
+      min-height: 100vh;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #333;
+      overflow-x: hidden;
+    }
+
+    .container {
+      width: 92%;
+      max-width: 400px;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      padding: 25px 20px;
+      border-radius: 24px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
+      text-align: center;
+      box-sizing: border-box;
+      margin: 15px 0;
+    }
+
+    .clock-wrapper {
+      margin-bottom: 20px;
+      padding-bottom: 12px;
+      border-bottom: 1px dashed #ccc;
+    }
+    .date { font-size: 1rem; color: #666; font-weight: bold; margin-bottom: 4px; }
+    .clock {
+      font-size: clamp(2.5rem, 10vw, 3.2rem);
+      font-weight: 900;
+      color: var(--primary-color);
+      letter-spacing: 1px;
+      line-height: 1;
+      font-family: 'Arial Rounded MT Bold', 'Helvetica', sans-serif;
+    }
+
+    select, input {
+      width: 100%;
+      height: 50px;
+      padding: 0 12px;
+      margin: 8px 0;
+      font-size: 16px;
+      border-radius: 12px;
+      border: 1px solid #ddd;
+      box-sizing: border-box;
+      background: #fff;
+    }
+
+    .sub-section {
+      background: #f1f8e9;
+      padding: 12px;
+      border-radius: 14px;
+      margin-bottom: 12px;
+      border: 1px solid #c5e1a5;
+      text-align: left;
+    }
+    .section-label { font-weight: bold; color: #33691e; margin-bottom: 6px; display: block; font-size: 0.9rem; }
+
+    .btn {
+      width: 100%;
+      min-height: 56px;
+      margin: 8px 0;
+      font-size: 17px;
+      border: none;
+      border-radius: 14px;
+      cursor: pointer;
+      font-weight: bold;
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: background 0.2s, transform 0.1s;
+    }
+    .btn:active { transform: scale(0.98); opacity: 0.9; }
+    
+    .btn-login { background-color: var(--primary-color); margin-top: 10px; }
+    .btn-in-office { background-color: #0288d1; }
+    .btn-in-remote { background-color: #0097a7; }
+    .btn-leave { background-color: #fbc02d; color: #333; }
+    .btn-interview { background-color: #ff9100; } /* 面談用オレンジ */
+    .btn-contact { background-color: #8e24aa; }
+    .btn-out { background-color: #d32f2f; margin-top: 15px;}
+    .btn-logout { background-color: #757575; margin-top: 15px; min-height: 48px; font-size: 15px; }
+
+    .hidden { display: none !important; }
+    #message { margin-top: 12px; color: #d32f2f; font-weight: bold; font-size: 0.85rem; }
+    #success-msg { color: var(--primary-color); font-weight: bold; margin-bottom: 10px; min-height: 20px; font-size: 0.95rem; }
+    .user-greeting { font-size: 1.1rem; margin-bottom: 15px; color: #333; font-weight: bold; }
+
+    .footer {
+      margin-bottom: 20px;
+      font-size: 0.75rem;
+      color: #6a996c;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container" id="login-view">
+    <div class="clock-wrapper">
+      <div class="date" id="login-date">----/--/--</div>
+      <div class="clock" id="login-clock">--:--:--</div>
+    </div>
+    <select id="user-select"><option value="">👤 名前を選択</option></select>
+    <input type="password" id="pin-input" placeholder="🔑 暗証番号を入力" inputmode="numeric">
+    <button class="btn btn-login" onclick="login()">ログイン</button>
+    <div id="message"></div>
+  </div>
+
+  <div class="container hidden" id="main-view">
+    <div class="clock-wrapper">
+      <div class="date" id="main-date">----/--/--</div>
+      <div class="clock" id="main-clock">--:--:--</div>
+    </div>
+    <div class="user-greeting" id="welcome-text"></div>
+    <div id="success-msg"></div>
+
+    <div id="pickup-container" class="sub-section hidden">
+      <label class="section-label">🚐 送迎（出勤時）</label>
+      <select id="pickup-select">
+        <option value="往復">🔁 往復</option>
+        <option value="往">➡️ 往路</option>
+        <option value="復">⬅️ 復路</option>
+        <option value="無し" selected>❌ 無し</option>
+      </select>
+    </div>
+
+    <div id="interview-container" class="sub-section hidden">
+      <label class="section-label">⏰ 面談時間を記録</label>
+      <select id="interview-select">
+        <option value="0.25">0.25時間</option>
+        <option value="0.5">0.5時間</option>
+        <option value="0.75">0.75時間</option>
+        <option value="1.0" selected>1.0時間</option>
+      </select>
+      <button class="btn btn-interview" onclick="sendInterview()" style="min-height: 45px; margin: 5px 0 0 0; font-size: 15px;">面談を記録する</button>
+    </div>
+
+    <button class="btn btn-in-office" onclick="sendAction('オフィス出勤')">🏢 オフィス出勤</button>
+    <button class="btn btn-in-remote" onclick="sendAction('テレワーク')">💻 テレワーク</button>
+    <button class="btn btn-leave" onclick="sendAction('離着席')">☕ 離席 / 着席</button>
+    <button class="btn btn-contact" onclick="showContactForm()">📩 連絡・相談</button>
+    <button class="btn btn-out" onclick="sendAction('退勤')">🏃 退勤</button>
+    
+    <button class="btn btn-logout" onclick="logout()">🚪 ログアウト</button>
+  </div>
+
+  <div class="container hidden" id="contact-view">
+    <h3 style="color: #8e24aa; margin-top: 0;">📩 連絡・相談</h3>
+    <div class="sub-section">
+      <label class="section-label">種類</label>
+      <select id="contact-type" onchange="updateReasonOptions()">
+        <option value="欠席">🚫 欠席</option>
+        <option value="遅延">⏰ 遅延・遅刻</option>
+        <option value="早退">🏃 早退</option>
+      </select>
+      <label class="section-label" style="margin-top: 15px;">理由</label>
+      <select id="contact-reason"></select>
+      <label class="section-label" style="margin-top: 15px;">詳細</label>
+      <input type="text" id="contact-detail" placeholder="詳細を記入（任意）">
+    </div>
+    <button class="btn btn-login" id="submit-contact-btn" onclick="submitContact()">送信する</button>
+    <button class="btn btn-logout" onclick="hideContactForm()" style="background:#757575;">キャンセル</button>
+  </div>
+
+  <div class="footer">© 2026 ファームパーク伊都国</div>
+
+  <script>
+    let currentUserId = "";
+    let currentUserType = "";
+
+    function updateClock() {
+      const now = new Date();
+      const days = ['日', '月', '火', '水', '木', '金', '土'];
+      const dateStr = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 (${days[now.getDay()]})`;
+      const timeStr = now.toLocaleTimeString('ja-JP', { hour12: false });
+      const d1 = document.getElementById('login-date');
+      const d2 = document.getElementById('main-date');
+      if(d1) d1.innerText = dateStr;
+      if(d2) d2.innerText = dateStr;
+      const c1 = document.getElementById('login-clock');
+      const c2 = document.getElementById('main-clock');
+      if(c1) c1.innerText = timeStr;
+      if(c2) c2.innerText = timeStr;
+    }
+    setInterval(updateClock, 1000);
+    updateClock(); 
+
+    window.onload = function() {
+      google.script.run.withSuccessHandler(populateUserList).getWebUsers();
+    };
+
+    function populateUserList(users) {
+      const select = document.getElementById("user-select");
+      users.forEach(u => {
+        let option = document.createElement("option");
+        option.value = u.id; option.text = u.name;
+        select.appendChild(option);
+      });
+    }
+
+    function login() {
+      const userId = document.getElementById("user-select").value;
+      const pin = document.getElementById("pin-input").value;
+      const msg = document.getElementById("message");
+      if (!userId || !pin) { msg.innerText = "選択と入力を完了してください。"; return; }
+      msg.innerText = "認証中...";
+      google.script.run.withSuccessHandler(function(res) {
+        if (res.isValid) {
+          currentUserId = userId;
+          currentUserType = res.userType;
+          document.getElementById("welcome-text").innerText = "👋 " + document.getElementById("user-select").options[document.getElementById("user-select").selectedIndex].text + " さん";
+          
+          // ★ここで「送迎」と「面談」の表示を切り替えています★
+          if (currentUserType === "利用者") {
+            document.getElementById("pickup-container").classList.remove("hidden");
+            document.getElementById("interview-container").classList.remove("hidden");
+          } else {
+            document.getElementById("pickup-container").classList.add("hidden");
+            document.getElementById("interview-container").classList.add("hidden");
+          }
+          
+          document.getElementById("login-view").style.display = "none";
+          document.getElementById("main-view").style.display = "block";
+          document.getElementById("main-view").classList.remove("hidden");
+          msg.innerText = ""; document.getElementById("pin-input").value = "";
+        } else {
+          msg.innerText = "暗証番号が正しくありません。";
+        }
+      }).verifyPin(userId, pin);
+    }
+
+    function sendAction(actionType) {
+      const msg = document.getElementById("success-msg");
+      msg.style.opacity = "1"; msg.innerText = "⏳ 通信中...";
+      let pickupOption = "無し";
+      if (currentUserType === "利用者" && (actionType === "オフィス出勤" || actionType === "テレワーク")) {
+        pickupOption = document.getElementById("pickup-select").value;
+      }
+      google.script.run.withSuccessHandler(function(response) {
+        msg.innerText = "✅ " + response;
+        setTimeout(() => { msg.style.opacity = "0"; }, 4000);
+      }).processWebAction(currentUserId, actionType, pickupOption);
+    }
+
+    // ★面談送信用関数★
+    function sendInterview() {
+      const msg = document.getElementById("success-msg");
+      const time = document.getElementById("interview-select").value;
+      msg.style.opacity = "1"; msg.innerText = "⏳ 記録中...";
+      google.script.run.withSuccessHandler(function(response) {
+        msg.innerText = "✅ " + response;
+        setTimeout(() => { msg.style.opacity = "0"; }, 4000);
+      }).processWebAction(currentUserId, "面談:" + time);
+    }
+
+    function showContactForm() {
+      document.getElementById("main-view").style.display = "none";
+      document.getElementById("contact-view").style.display = "block";
+      document.getElementById("contact-view").classList.remove("hidden");
+      updateReasonOptions();
+    }
+    function hideContactForm() {
+      document.getElementById("contact-view").style.display = "none";
+      document.getElementById("main-view").style.display = "block";
+    }
+    function updateReasonOptions() {
+      const type = document.getElementById("contact-type").value;
+      const reasonSelect = document.getElementById("contact-reason");
+      reasonSelect.innerHTML = "";
+      const reasons = {"欠席": ["🤒 体調不良", "🏠 家庭の事情", "🌀 悪天候・災害", "💬 その他"], "遅延": ["🚃 電車遅延", "🚌 バス遅延", "🏥 通院のため", "💬 その他"], "早退": ["🤒 体調不良", "🏠 家庭の事情", "🏥 通院のため", "💬 その他"]};
+      reasons[type].forEach(r => {
+        let opt = document.createElement("option");
+        opt.value = r.replace(/^[^\s]+\s/, ''); opt.text = r;
+        reasonSelect.appendChild(opt);
+      });
+    }
+    function submitContact() {
+      const type = document.getElementById("contact-type").value;
+      let reason = document.getElementById("contact-reason").value;
+      const detail = document.getElementById("contact-detail").value;
+      if (reason === "その他" && !detail.trim()) { alert("詳細を入力してください。"); return; }
+      if (detail.trim()) reason += `（${detail}）`;
+      const btn = document.getElementById("submit-contact-btn");
+      btn.innerText = "送信中..."; btn.disabled = true;
+      google.script.run.withSuccessHandler(function(response) {
+        btn.innerText = "送信する"; btn.disabled = false;
+        hideContactForm();
+        const msg = document.getElementById("success-msg");
+        msg.style.opacity = "1"; msg.innerText = "✅ " + response;
+        setTimeout(() => { msg.style.opacity = "0"; }, 5000);
+      }).processWebNotification(currentUserId, type, reason);
+    }
+    function logout() {
+      currentUserId = "";
+      document.getElementById("main-view").style.display = "none";
+      document.getElementById("contact-view").style.display = "none";
+      document.getElementById("login-view").style.display = "block";
+    }
+  </script>
+</body>
+</html>
