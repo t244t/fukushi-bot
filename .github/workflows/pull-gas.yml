@@ -38,7 +38,7 @@ jobs:
           find gas -type f | sort
       - name: 鍵が書かれていないか確認（公開リポジトリなので、見つかったら保存しない）
         run: |
-          if grep -rnE "(TOKEN|SECRET|PASSWORD|API_KEY|APIKEY)[A-Z_]* *= *['\"][A-Za-z0-9+/=_.-]{20,}['\"]|AIza[0-9A-Za-z_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY" gas; then
+          if LC_ALL=C grep -rnE "(TOKEN|SECRET|PASSWORD|API_KEY|APIKEY)[A-Z_]* *= *['\"][A-Za-z0-9+/=_.-]{20,}['\"]|AIza[0-9A-Za-z_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY" gas; then
             echo "::error::コードに鍵らしき文字列があります。GAS側でスクリプトプロパティに移してから取り込み直してください（今回は保存しません）"
             exit 1
           fi
