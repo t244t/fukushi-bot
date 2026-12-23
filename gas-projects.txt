@@ -1,0 +1,4 @@
+# フォルダ名 スクリプトID デプロイID(スペース区切り、未設定なら -)
+# 取り込み後、gas/<フォルダ>/DEPLOYMENTS.md を見てデプロイIDを設定する
+p1 1vS8cjW4qemfQzdVEaxxFEyq7hryvZ5ikAM7oP2QmoBiZTNQu7UQvMbJu -
+p2 16xnY_25poESD_ciEUAT4mUJ_dxIjdb7MwZaOxxA6-BUfRHzSyNDPX1JR -

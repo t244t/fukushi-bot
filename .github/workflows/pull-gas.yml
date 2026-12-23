@@ -1,4 +1,4 @@
-# GAS の今のコードを GitHub の gas/ に取り込む（最初の1回や、GAS側で直接直したとき用）。Actions 画面から手動で実行
+# GAS の今のコードを GitHub の gas/<フォルダ>/ に取り込む（最初の1回や、GAS側で直接直したとき用）。Actions 画面から手動で実行
 name: GASから取り込み
 
 on:
@@ -6,9 +6,6 @@ on:
 
 permissions:
   contents: write
-
-env:
-  SCRIPT_ID: '1vS8cjW4qemfQzdVEaxxFEyq7hryvZ5ikAM7oP2QmoBiZTNQu7UQvMbJu'
 
 jobs:
   pull:
@@ -23,18 +20,22 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - name: clasp pull
+      - name: clasp pull（gas-projects.txt の全プロジェクト）
         env:
           CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
         run: |
           npm install -g @google/clasp@2.4.2
           printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
-          mkdir -p gas
-          printf '{"scriptId":"%s","rootDir":"gas","fileExtension":"gs"}' "$SCRIPT_ID" > .clasp.json
-          clasp pull
-          echo "## このスクリプトのデプロイ一覧" > gas/DEPLOYMENTS.md
-          clasp deployments >> gas/DEPLOYMENTS.md
-          ls -la gas
+          grep -v '^#' gas-projects.txt | while read -r dir sid deps; do
+            [ -z "$dir" ] && continue
+            echo "=== $dir ($sid)"
+            mkdir -p "gas/$dir"
+            printf '{"scriptId":"%s","rootDir":"gas/%s","fileExtension":"gs"}' "$sid" "$dir" > .clasp.json
+            clasp pull
+            { echo "# $dir のデプロイ一覧"; echo '```'; clasp deployments; echo '```'; } > "gas/$dir/DEPLOYMENTS.md"
+          done
+          rm -f .clasp.json
+          find gas -type f | sort
       - name: GitHub に保存（自動デプロイは走らせない）
         run: |
           git config user.name "github-actions"

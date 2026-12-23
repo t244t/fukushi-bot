@@ -1,29 +1,26 @@
-# gas/ を変更して main に push すると、GAS に自動で反映＆デプロイ（URLは変わらない）
+# gas/ を変更して main に push すると、変わったプロジェクトだけ GAS に反映＆デプロイ（URLは変わらない）
 name: GASへ自動デプロイ
 
 on:
   push:
     branches: [main]
-    paths: ['gas/**', '.github/workflows/deploy-gas.yml']
+    paths: ['gas/**', 'gas-projects.txt', '.github/workflows/deploy-gas.yml']
   workflow_dispatch:
-
-env:
-  SCRIPT_ID: '1vS8cjW4qemfQzdVEaxxFEyq7hryvZ5ikAM7oP2QmoBiZTNQu7UQvMbJu'
-  # 更新するウェブアプリのデプロイID（スペース区切り）。取り込み時の gas/DEPLOYMENTS.md を見て設定する
-  DEPLOYMENT_IDS: ''
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
       - name: 設定の確認
         id: check
         env:
           CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
         run: |
-          if [ -z "$CLASPRC_JSON" ] || [ -z "$DEPLOYMENT_IDS" ] || ! ls gas/*.gs >/dev/null 2>&1; then
-            echo "::warning::鍵・デプロイID・gas/ のコードのどれかが未準備のため、デプロイをスキップしました"
+          if [ -z "$CLASPRC_JSON" ]; then
+            echo "::warning::Secrets の CLASPRC_JSON が未登録のため、デプロイをスキップしました"
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
@@ -32,20 +29,24 @@ jobs:
         if: steps.check.outputs.ready == 'true'
         with:
           node-version: 22
-      - name: clasp の準備
+      - name: clasp push → deploy（プロジェクトごと）
         if: steps.check.outputs.ready == 'true'
         env:
           CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
           npm install -g @google/clasp@2.4.2
           printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
-          printf '{"scriptId":"%s","rootDir":"gas","fileExtension":"gs"}' "$SCRIPT_ID" > .clasp.json
-      - name: コードを差し替え（clasp push）
-        if: steps.check.outputs.ready == 'true'
-        run: clasp push --force
-      - name: デプロイを新バージョンに（clasp deploy）
-        if: steps.check.outputs.ready == 'true'
-        run: |
-          for id in $DEPLOYMENT_IDS; do
-            clasp deploy --deploymentId "$id" --description "auto ${GITHUB_SHA::7} $(TZ=Asia/Tokyo date '+%Y/%m/%d %H:%M')"
+          changed=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || true)
+          grep -v '^#' gas-projects.txt | while read -r dir sid deps; do
+            [ -z "$dir" ] && continue
+            if ! ls "gas/$dir"/*.gs >/dev/null 2>&1; then echo "::warning::gas/$dir にコードがありません（先に取り込み）"; continue; fi
+            if [ "$MANUAL" != "true" ] && ! echo "$changed" | grep -qE "^(gas/$dir/|gas-projects.txt|\.github/)"; then echo "$dir は変更なし"; continue; fi
+            if [ "$deps" = "-" ] || [ -z "$deps" ]; then echo "::warning::$dir のデプロイIDが未設定のため、スキップしました"; continue; fi
+            echo "=== $dir"
+            printf '{"scriptId":"%s","rootDir":"gas/%s","fileExtension":"gs"}' "$sid" "$dir" > .clasp.json
+            clasp push --force
+            for id in $(echo "$deps" | tr ',' ' '); do
+              clasp deploy --deploymentId "$id" --description "auto ${GITHUB_SHA::7} $(TZ=Asia/Tokyo date '+%Y/%m/%d %H:%M')"
+            done
           done
