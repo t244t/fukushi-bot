@@ -3,6 +3,15 @@ name: GASから取り込み
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: '取り込むバージョン番号（空ならエディタの最新）。指定すると gas-versions/<フォルダ>-v<番号>/ に保存'
+        required: false
+        default: ''
+      only:
+        description: '対象のフォルダ名（例 p1。空なら全部）'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -26,19 +35,23 @@ jobs:
         run: |
           npm install -g @google/clasp@2.4.2
           printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          VER="${{ github.event.inputs.version }}"
+          ONLY="${{ github.event.inputs.only }}"
           grep -v '^#' gas-projects.txt | while read -r dir sid deps; do
             [ -z "$dir" ] && continue
-            echo "=== $dir ($sid)"
-            mkdir -p "gas/$dir"
-            printf '{"scriptId":"%s","rootDir":"gas/%s","fileExtension":"gs"}' "$sid" "$dir" > .clasp.json
-            clasp pull
-            { echo "# $dir のデプロイ一覧"; echo '```'; clasp deployments; echo '```'; } > "gas/$dir/DEPLOYMENTS.md"
+            [ -n "$ONLY" ] && [ "$ONLY" != "$dir" ] && continue
+            if [ -n "$VER" ]; then out="gas-versions/$dir-v$VER"; else out="gas/$dir"; fi
+            echo "=== $dir ($sid) → $out"
+            mkdir -p "$out"
+            printf '{"scriptId":"%s","rootDir":"%s","fileExtension":"gs"}' "$sid" "$out" > .clasp.json
+            if [ -n "$VER" ]; then clasp pull --versionNumber "$VER"; else clasp pull; fi
+            if [ -z "$VER" ]; then { echo "# $dir のデプロイ一覧"; echo '```'; clasp deployments; echo '```'; } > "gas/$dir/DEPLOYMENTS.md"; fi
           done
           rm -f .clasp.json
           find gas -type f | sort
       - name: 鍵が書かれていないか確認（公開リポジトリなので、見つかったら保存しない）
         run: |
-          if LC_ALL=C grep -rnE "(TOKEN|SECRET|PASSWORD|API_KEY|APIKEY)[A-Z_]* *= *['\"][A-Za-z0-9+/=_.-]{20,}['\"]|AIza[0-9A-Za-z_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY" gas; then
+          if LC_ALL=C grep -rnE "(TOKEN|SECRET|PASSWORD|API_KEY|APIKEY)[A-Z_]* *= *['\"][A-Za-z0-9+/=_.-]{20,}['\"]|AIza[0-9A-Za-z_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY" gas $(ls -d gas-versions 2>/dev/null); then
             echo "::error::コードに鍵らしき文字列があります。GAS側でスクリプトプロパティに移してから取り込み直してください（今回は保存しません）"
             exit 1
           fi
@@ -46,6 +59,6 @@ jobs:
         run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git add gas
+          git add gas $(ls -d gas-versions 2>/dev/null)
           git diff --cached --quiet && echo "変更なし" || git commit -m "GASから取り込み [skip ci]"
           git push
