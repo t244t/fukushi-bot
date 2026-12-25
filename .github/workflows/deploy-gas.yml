@@ -37,7 +37,7 @@ jobs:
         run: |
           npm install -g @google/clasp@2.4.2
           printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
-          changed=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || true)
+          changed=$(git -c core.quotepath=false diff --name-only HEAD~1 HEAD 2>/dev/null || true)
           grep -v '^#' gas-projects.txt | while read -r dir sid deps; do
             [ -z "$dir" ] && continue
             if ! ls "gas/$dir"/*.gs >/dev/null 2>&1; then echo "::warning::gas/$dir にコードがありません（先に取り込み）"; continue; fi
