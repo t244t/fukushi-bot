@@ -5994,12 +5994,12 @@ function kirokuRep(){
   if (!isAdmin()) return '';
   return `<section class="kr" aria-labelledby="krTitle">
     <div class="kr-head"><span class="kr-ic" aria-hidden="true">📄</span><div><h3 id="krTitle">経過報告レポート</h3>
-      <p>記録簿の「記録」と「自動記録」から、Googleドキュメントの報告書を作ります。できたあとは自由に直せます。</p></div></div>
+      <p>記録簿の「記録」「自動記録」と気象庁の最新の予報から、Googleドキュメントの報告書を作ります。できたあとは自由に直せます。</p></div></div>
     <div class="kr-lab">期間</div>
     <div class="kr-seg" id="krQuick" role="radiogroup" aria-label="期間">${KR_PRESETS.map((x, i) => `<button type="button" role="radio" data-i="${i}" aria-checked="false">${x[0]}</button>`).join('')}</div>
     <div class="kr-dates" id="krDates" hidden><label><span>はじめの日</span><input id="krS" class="in" type="date"></label><label><span>おわりの日（空＝今まで）</span><input id="krE" class="in" type="date"></label></div>
     <div class="kr-sum" id="krSum"></div>
-    <div class="kr-inc"><span>含まれる内容</span><b>警報・注意報の推移</b><b>雨量</b><b>JR筑肥線</b><b>記録した出来事</b><b>出勤・通所</b><b>安否確認</b><b>送迎</b><b>被害・振り返りの記入欄</b></div>
+    <div class="kr-inc"><span>含まれる内容</span><b>警報・注意報の推移</b><b>雨量</b><b>JR筑肥線</b><b>記録した出来事</b><b>この先の見通し（警報級の可能性・3時間ごと・週間）</b><b>積雪・降雪の予報図</b><b>出勤・通所</b><b>安否確認</b><b>送迎</b><b>被害・振り返りの記入欄</b></div>
     <button class="btn p wide" id="krMake" style="margin-top:12px">レポートを作る</button>
     <div id="krOut" aria-live="polite"></div>
     <div id="krHist"></div></section>`;
@@ -6035,7 +6035,7 @@ function krBind(){
     if (e && e < s) { toast('おわりの日が、はじめの日より前になっています'); return; }
     const label = krFmt(s) + '〜' + (e ? krFmt(e) : '今まで');
     $('krMake').disabled = true; $('krMake').textContent = '作っています…';
-    $('krOut').innerHTML = `<div class="kr-busy"><span class="spin" aria-hidden="true"></span><div><b>${esc(label)}の報告書を作っています</b><div class="small">記録簿を読み取って、Googleドキュメントにまとめています（10〜20秒ほど）</div></div></div>`;
+    $('krOut').innerHTML = `<div class="kr-busy"><span class="spin" aria-hidden="true"></span><div><b>${esc(label)}の報告書を作っています</b><div class="small">記録簿を読み取って、気象庁の最新の予報と合わせて、Googleドキュメントにまとめています（30秒〜1分ほど）</div></div></div>`;
     try {
       const r = await api({ app:'kirokuReport', start: s.replace(/-/g, '/') + ' 00:00', end: e ? e.replace(/-/g, '/') + ' 23:59' : '' });
       const h = LS.get('fb_kr_hist', []) || [];
