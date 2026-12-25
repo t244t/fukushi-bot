@@ -222,10 +222,10 @@ const mitoshiClass_ = c => { if (c[3] < 128) return 0; let b = 0, bd = 1e9; MITO
 function mitoshiLayer_(kind, base, valid, el) {
   const M = MITOSHI_.map, z = 8, o = mitoshiXY_(M.lat, M.lng, z), w = (M.w >> 1) + 1, h = (M.h >> 1) + 1;
   const get = mitoshiTiles_(MITOSHI_.jma + 'jmatile/data/' + kind + '/' + base + '/none/' + valid + '/surf/' + el + '/', z, o[0], o[1], w, h);
-  const cls = new Uint8Array(w * h); let any = false;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const c = mitoshiClass_(get(o[0] + x, o[1] + y)); cls[y * w + x] = c; if (c > 1 || (c && el === 'snowd')) any = true; }
+  const cls = new Uint8Array(w * h); let any = false, score = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const c = mitoshiClass_(get(o[0] + x, o[1] + y)); cls[y * w + x] = c; if (c > 1) { any = true; score += c - 1; } }
   const s = mitoshiXY_(MITOSHI_.lat, MITOSHI_.lng, z);
-  return { any: any, at: cls[(s[1] - o[1]) * w + s[0] - o[0]], cls: cls, w: w, o: o, el: el, valid: mitoshiT_(valid) };
+  return { any: any, score: score / (w * h), at: cls[(s[1] - o[1]) * w + s[0] - o[0]], cls: cls, w: w, o: o, el: el, valid: mitoshiT_(valid) };
 }
 /** 下地の地図（白黒にして、海岸線と県境を重ねる） */
 function mitoshiBase_() {
@@ -265,10 +265,14 @@ function mitoshiMaps_(rain) {
     const v = st.filter(x => x.basetime === sb).map(x => x.validtime).sort(), d = [];
     [v[0], v[v.length - 1]].forEach((t, i) => { if (i && t === v[0]) return; const l = mitoshiLayer_('snow', sb, t, 'snowd'); d.push({ l: l, cap: '積雪の深さ　' + mitoshiF_(l.valid, 'M/d H') + '時（' + (i ? '予想' : '解析') + '）' }); });
     out.snowAt = d.map(x => ({ t: x.l.valid, v: x.l.at ? MITOSHI_LEG_.snowd[x.l.at - 1] : 'なし' }));
-    if (d.some(x => x.l.any)) d.reverse().forEach(x => want.unshift(x));
+    if (d.some(x => x.l.score > 0.003)) d.reverse().forEach(x => want.unshift(x));   // ごく一部の高い山だけなら図は省く
   } catch (e) { out.err = '積雪の深さを取得できませんでした（' + e.message + '）'; }
   if (rain) vt('r3').forEach(v => { const l = mitoshiLayer_('wdist', b, v, 'r3'); if (l.any) want.push({ l: l, cap: '3時間降水量の予想　' + span(l.valid) }); });
-  if (want.length) { const base = mitoshiBase_(); want.slice(0, 8).forEach((x, i) => out.panels.push({ cap: x.cap, el: x.l.el, blob: mitoshiDraw_(base, x.l, 'yohou' + (i + 1)) })); }
+  // 図は、量の多い時間を優先して選ぶ（降雪6枚・降水4枚まで。並びは時間順）
+  const top = (el, n) => want.filter(x => x.l.el === el).sort((a, b) => b.l.score - a.l.score).slice(0, n);
+  const pick = top('snowd', 2).concat(top('s3', 6), top('r3', 4)), use = want.filter(x => pick.indexOf(x) >= 0);
+  out.cut = want.length > use.length;
+  if (use.length) { const base = mitoshiBase_(); use.forEach((x, i) => out.panels.push({ cap: x.cap, el: x.l.el, blob: mitoshiDraw_(base, x.l, 'yohou' + (i + 1)) })); }
   return out;
 }
 
@@ -371,7 +375,7 @@ function mitoshiFill_(url, endText) {
           let s = e[1] + '：'; const pos = []; use.forEach(i => { pos.push([s.length, i]); s += '■ ' + L[i] + '　'; });
           const tx = para(s, 9, ink).editAsText(); pos.forEach(q => tx.setForegroundColor(q[0], q[0], '#' + MITOSHI_COL_[q[1]].map(v => ('0' + v.toString(16)).slice(-2)).join('')));
         });
-        note('赤い丸＝' + MITOSHI_.place + '。予報は約5km四方の平均で、山あいなど局地的な量は表せません。出典：気象庁「天気分布予報」「今後の雪」、国土地理院「地理院タイル」を加工して作成。');
+        note((R.maps.cut ? '図は、量の多い時間を選んで載せています。' : '') + '赤い丸＝' + MITOSHI_.place + '。予報は約5km四方の平均で、山あいなど局地的な量は表せません。出典：気象庁「天気分布予報」「今後の雪」、国土地理院「地理院タイル」を加工して作成。');
       }
     }
 
