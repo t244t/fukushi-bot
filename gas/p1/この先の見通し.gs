@@ -102,7 +102,7 @@ function mitoshiWeek_() {
   const j = mitoshiJson_('forecast/data/forecast/' + MITOSHI_.office + '.json'), days = {}, order = [];
   const day = t => { const k = mitoshiF_(t, 'yyyyMMdd'); if (!days[k]) { days[k] = { t: t }; order.push(k); } return days[k]; };
   const s0 = j[0].timeSeries, a = s0[0].areas.filter(x => x.area.code === MITOSHI_.area)[0];
-  s0[0].timeDefines.forEach((t, i) => day(t).weather = String(a.weathers[i] || '').replace(/[\s　]+/g, ''));
+  s0[0].timeDefines.forEach((t, i) => day(t).weather = String(a.weathers[i] || '').replace(/[\s　]+/g, ' '));
   const pa = s0[1].areas.filter(x => x.area.code === MITOSHI_.area)[0];
   s0[1].timeDefines.forEach((t, i) => { const d = day(t); d.pop = Math.max(d.pop == null ? 0 : d.pop, Number(pa.pops[i]) || 0); });
   if (s0[2]) { const ta = s0[2].areas[0].temps; s0[2].timeDefines.forEach((t, i) => { const d = day(t), h = Number(mitoshiF_(t, 'H')); if (h === 0) d.min = ta[i]; else if (h === 9 && mitoshiF_(t, 'yyyyMMdd') !== mitoshiF_(new Date(), 'yyyyMMdd')) d.max = ta[i]; }); }
