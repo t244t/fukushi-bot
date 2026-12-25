@@ -103,7 +103,7 @@ function mitoshiWeek_() {
   const j = mitoshiJson_('forecast/data/forecast/' + MITOSHI_.office + '.json'), days = {}, order = [];
   const day = t => { const k = mitoshiF_(t, 'yyyyMMdd'); if (!days[k]) { days[k] = { t: t }; order.push(k); } return days[k]; };
   const s0 = j[0].timeSeries, a = s0[0].areas.filter(x => x.area.code === MITOSHI_.area)[0];
-  s0[0].timeDefines.forEach((t, i) => day(t).weather = String(a.weathers[i] || '').replace(/[\s　]+/g, ' '));
+  s0[0].timeDefines.forEach((t, i) => day(t).weather = String(a.weathers[i] || '').replace(/[\s　]+/g, '').replace(/(.)所により/g, '$1　所により'));
   const pa = s0[1].areas.filter(x => x.area.code === MITOSHI_.area)[0];
   s0[1].timeDefines.forEach((t, i) => { const d = day(t); d.pop = Math.max(d.pop == null ? 0 : d.pop, Number(pa.pops[i]) || 0); });
   if (s0[2]) { const ta = s0[2].areas[0].temps; s0[2].timeDefines.forEach((t, i) => { const d = day(t), h = Number(mitoshiF_(t, 'H')); if (h === 0) d.min = ta[i]; else if (h === 9 && mitoshiF_(t, 'yyyyMMdd') !== mitoshiF_(new Date(), 'yyyyMMdd')) d.max = ta[i]; }); }
@@ -297,7 +297,7 @@ function mitoshiFill_(url, endText) {
       if (m[2] === '施設の対応') idx = i; heads.push([el.asParagraph(), Number(m[1])]);
     }
     if (idx < 0) throw new Error('「施設の対応」の見出しが見つかりません');
-    const h1src = body.getChild(idx).asParagraph(), h1attr = h1src.getAttributes();
+    const h1src = body.getChild(idx).asParagraph();
     heads.forEach(h => h[0].editAsText().replaceText('^' + h[1] + '\\.', (h[1] + 1) + '.'));
     const head = '#1f3864', ink = '#1f2328', F = 'BIZ UDPGothic';
     const para = (t, size, color, bold, italic) => { const p = body.insertParagraph(idx++, t); p.setHeading(DocumentApp.ParagraphHeading.NORMAL); if (t) p.editAsText().setFontFamily(F).setFontSize(size).setForegroundColor(color).setBold(!!bold).setItalic(!!italic); return p; };
@@ -316,7 +316,8 @@ function mitoshiFill_(url, endText) {
     const fail = (name, e) => note(name + 'は取得できませんでした（' + e + '）。気象庁のホームページで確かめてください。');
     const at = t => mitoshiF_(t, 'M/d H:mm') + ' 発表';
 
-    const h1 = body.insertParagraph(idx++, '4. この先の見通し'); h1.setAttributes(h1attr); h1.setHeading(h1src.getHeading());
+    const h1 = body.insertParagraph(idx++, '4. この先の見通し'); h1.setHeading(h1src.getHeading()); h1.setSpacingBefore(16).setSpacingAfter(6);
+    h1.editAsText().setFontFamily(F).setFontSize(15).setForegroundColor(head).setBold(true).setItalic(false);
     note('気象庁の予報から自動作成（' + mitoshiF_(new Date(), 'yyyy/MM/dd HH:mm') + ' 取得）。予報は変わるので、判断のときは最新の情報を確かめてください。');
 
     // 1) 気象解説情報
@@ -369,7 +370,7 @@ function mitoshiFill_(url, endText) {
         ps.forEach((p, i) => {
           const cell = t.getCell(i >> 1, i % 2).setPaddingTop(4).setPaddingBottom(4).setPaddingLeft(4).setPaddingRight(4);
           cell.editAsText().setFontFamily(F).setItalic(false).setFontSize(9).setBold(true).setForegroundColor(ink);
-          const im = cell.appendImage(p.blob); im.setWidth(220).setHeight(Math.round(220 * MITOSHI_.map.h / MITOSHI_.map.w)); im.setAltDescription(p.cap);
+          const im = cell.appendImage(p.blob); im.setWidth(316).setHeight(Math.round(316 * MITOSHI_.map.h / MITOSHI_.map.w)); im.setAltDescription(p.cap);
         });
         [['s3', '3時間降雪量'], ['snowd', '積雪の深さ'], ['r3', '3時間降水量']].filter(e => els[e[0]]).forEach(e => {
           const L = MITOSHI_LEG_[e[0]], use = [1, 2, 3, 4, 5, 6, 7].filter(i => i === 1 || L[i] !== L[i - 1]);
