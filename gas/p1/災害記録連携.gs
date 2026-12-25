@@ -48,6 +48,7 @@ function kirokuHandleText_(userId, text) {
     try {
       const r = kirokuCall_({ action: 'report', start: p.start, end: p.end });
       kirokuFillFacility_(r.url, p.start, p.end);
+      mitoshiFill_(r.url, p.end);
       sendTextMessage(userId, '📄 災害対応の経過報告を作りました（' + p.start + ' ～ ' + (p.end || '現在') + '）\n' +
         '内容を確認して、必要なところを直してください。\n' + r.url);
     } catch (e) {
@@ -97,6 +98,7 @@ function kirokuApiStatus_() { return kirokuCall_({ action: 'status' }); }
 function kirokuApiReport_(start, end) {
   const r = kirokuCall_({ action: 'report', start: start || '', end: end || '' });
   kirokuFillFacility_(r.url, start, end);
+  mitoshiFill_(r.url, end);   // この先の見通し（気象庁の予報・積雪の図）
   return r;
 }
 
