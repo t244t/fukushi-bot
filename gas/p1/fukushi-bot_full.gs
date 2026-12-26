@@ -3199,43 +3199,7 @@ function formatJapaneseDate(dateObj) {
 }
 
 
-function notifyTodaysTaskDaily() {
-  const sheet = getSS_().getSheetByName("請負報告");
-  const lastRow = sheet.getLastRow();
-
-  if (lastRow < 2) return;
-
-  const values = sheet.getRange(lastRow, 1, 1, sheet.getLastColumn()).getValues()[0];
-  const taskDate = new Date(values[1]); // B列：作業日
-  const taskYMD = Utilities.formatDate(taskDate, "Asia/Tokyo", "yyyy-MM-dd");
-  const nowYMD = Utilities.formatDate(new Date(), "Asia/Tokyo", "yyyy-MM-dd");
-  const taskDateFormatted = formatJapaneseDate(taskDate);
-
-  if (taskYMD !== nowYMD) {
-    Logger.log("📌 本日の作業報告ではないため通知しません");
-    return;
-  }
-
-  const shop     = values[2] || "不明";
-  const work1    = values[3] || "-";
-  const detail1  = values[4] || "-";
-  const work2    = values[5] || "-";
-  const detail2  = values[6] || "-";
-  const work3    = values[7] || "-";
-  const detail3  = values[8] || "-";
-  const reporter = values[9] || "未記入";
-
-  const message =
-    "📄 本日の請負業務報告が届きました\n\n" +
-    "📅 作業日: " + taskDateFormatted + "\n" +
-    "🏪 店舗: " + shop + "\n" +
-    "📝 内容①: " + work1 + " / " + detail1 + "\n" +
-    "📝 内容②: " + work2 + " / " + detail2 + "\n" +
-    "📝 内容③: " + work3 + " / " + detail3 + "\n" +
-    "👤 報告者: " + reporter;
-
-  sendToAdminLine(message);
-}
+// 請負業務の当日通知（notifyTodaysTaskDaily）は「請負業務.gs」へ移動
 
 
 // 管理者への通知送信
@@ -4257,6 +4221,7 @@ function appApi_(e) {
       case 'jusetsuInfo':   admin(); res = appJusetsuInfo_(); break;
       case 'jusetsuSetup':  admin(); res = appJusetsuSetup_(body('file') || {}); break;
       case 'jusetsuMake':   admin(); res = appJusetsuMake_(body('data') || {}, body('sign') || null, me); break;
+      case 'ukeoiYear':     res = appUkeoiYear_(p.fy || ''); break;
       case 'sougei':        res = appSougei_(); break;
       case 'sougeiSave':    admin(); res = appSougeiSave_(body('data') || {}); break;
       case 'sougeiDel':     admin(); res = appSougeiDel_(p.id || ''); break;
@@ -7762,7 +7727,7 @@ const APP_TRIGGERS_ = [
   // 利用者の期限
   ['checkUserDeadlines',             t => t.everyDays(1).atHour(11)],      // 旧：11時〜12時
   ['addYellowUsersToCalendarNoDup',  t => t.everyDays(1).atHour(12)],      // 旧：12時〜1時
-  // 請負業務の当日通知
+  // 請負業務の当日通知（控えの1回。ふだんは送迎アラーム・運行状況の定期実行に相乗りして約10分おきに確認）
   ['notifyTodaysTaskDaily',          t => t.everyDays(1).atHour(13)],      // 旧：13時〜16時
   // メールの取り込み（Gmailのラベル）
   ['checkHeatstrokeInfoAndNotify',   t => t.everyMinutes(15)],             // 旧：dailyCheck 15分おき＋本体1時間おき → 15分おき1本に
@@ -9079,9 +9044,9 @@ function T_fetchAndNotifyDisasterInfo() { appHbRun_('fetchAndNotifyDisasterInfo'
 function T_saveRssData() { appHbRun_('saveRssData'); }
 function T_appPrefNewsCheck() { appHbRun_('appPrefNewsCheck'); }
 function T_appGimuCheck() { appHbRun_('appGimuCheck'); }
-function T_appTrafficCheck() { appHbRun_('appTrafficCheck'); }
+function T_appTrafficCheck() { appHbRun_('appTrafficCheck'); appHbRun_('notifyTodaysTaskDaily'); }
 function T_appInfectionCheck() { appHbRun_('appInfectionCheck'); }
-function T_appSougeiCheck() { appHbRun_('appSougeiCheck'); }
+function T_appSougeiCheck() { appHbRun_('appSougeiCheck'); appHbRun_('notifyTodaysTaskDaily'); }
 function T_appBookMonthlyRollover() { appHbRun_('appBookMonthlyRollover'); }
 function T_appHealthCheck() { appHbRun_('appHealthCheck'); }
 function T_appBackupMonthly() { appHbRun_('appBackupMonthly'); }
@@ -9660,6 +9625,7 @@ function sendGroupFlex_(alt, bubble, fallbackText) {
 }
 function sendAdminFlex_(alt, bubble, fallbackText) { sendFlex_(typeof adminIds !== 'undefined' ? adminIds : [], alt, bubble, fallbackText); }
 function sendFlex_(ids, alt, bubble, fallbackText) {
+  let n = 0;   // 送れた人数（カードか文字のどちらか）
   (ids || []).filter(Boolean).forEach(id => {
     let ok = false;
     try {
@@ -9667,8 +9633,10 @@ function sendFlex_(ids, alt, bubble, fallbackText) {
       ok = r.getResponseCode() === 200;
       if (!ok) appHbLog_('LINE', 'Flex', 'カードを送れなかったので文字で送ります：' + r.getContentText().slice(0, 200));
     } catch (e) { Logger.log('Flex送信エラー：' + e.message); }
-    if (!ok && fallbackText) try { linePush_(id, [{ type: 'text', text: fallbackText }]); } catch (e) { Logger.log(e.message); }
+    if (!ok && fallbackText) try { ok = linePush_(id, [{ type: 'text', text: fallbackText }]).getResponseCode() === 200; } catch (e) { Logger.log(e.message); }
+    if (ok) n++;
   });
+  return n;
 }
 /** 【確認用】見守り・実績記録のカードを、見本として管理者に送る */
 function appFlexTest() {
