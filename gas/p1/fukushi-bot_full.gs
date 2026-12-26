@@ -4222,8 +4222,8 @@ function appApi_(e) {
       case 'jusetsuSetup':  admin(); res = appJusetsuSetup_(body('file') || {}); break;
       case 'jusetsuMake':   admin(); res = appJusetsuMake_(body('data') || {}, body('sign') || null, me); break;
       case 'ukeoiYear':     res = appUkeoiYear_(p.fy || ''); break;
-      case 'ukeoiInv':      admin(); res = appUkeoiInv_(p.ym || ''); break;
-      case 'ukeoiInvConf':  admin(); res = appUkeoiInvConfSave_(body('conf') || {}); break;
+      case 'ukeoiInv':      admin(); res = appUkeoiInv_(p.ym || '', p.src || ''); break;
+      case 'ukeoiInvConf':  admin(); res = appUkeoiInvConfSave_(body('conf') || {}, p.src || ''); break;
       case 'ukeoiInvMake':  admin(); res = appUkeoiInvMake_(body('data') || {}, String(p.final) === '1', me); break;
       case 'ukeoiInvSet':   admin(); res = appUkeoiInvSet_(String(p.no || ''), String(p.st || ''), String(p.paid || '')); break;
       case 'sougei':        res = appSougei_(); break;

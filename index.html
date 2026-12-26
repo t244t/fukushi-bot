@@ -3297,6 +3297,7 @@ function route(){
   if (page === 'admin' && arg === 'jisseki') return showJisseki();
   if (page === 'admin' && arg === 'jigai') return showJigai();
   if (page === 'admin' && arg.split('/')[0] === 'ukeoi-inv') return showUkeoiInv(arg.split('/')[1] || '');
+  if (page === 'admin' && arg.split('/')[0] === 'jigai-inv') return showUkeoiInv(arg.split('/')[1] || '', '', 'jigai');
   if (page === 'admin' && arg === 'tenken') return showTenken();
   if (page === 'admin' && arg === 'jusetsu') return showJusetsu();
   if (page === 'admin' && arg === 'roster') return showRoster();
@@ -5405,7 +5406,7 @@ function drawerItems(){
     ['利用者', '🧑‍🤝‍🧑', [it('#/deadlines', '期限・カレンダー'), it('#/sougei', '送迎の予定とアラーム', '送迎30分前に担当へ通知'), it('#/quarantine', '感染症の待機期間'),
       a ? it('#/admin/jusetsu', '重要事項説明書（署名）', '契約時にタッチ・マウスで署名') : null]],
     a ? ['勤怠・実績', '📅', [it('#/admin/attend', '出退勤の一覧'), it('#/books', '出勤簿'), it('#/admin/jisseki', '実績記録のチェック', '手書きの実績記録を写真・PDFで読み取り'),
-      it('#/admin/jigai', '施設外就労', '報告書・請求'), it('#/admin/ukeoi-inv', '請負の請求書', '作成・発行・入金の確認'), it('#/admin/monthly', '月別集計')]] : null,
+      it('#/admin/jigai', '施設外就労', '報告書・請求'), it('#/admin/ukeoi-inv', '請求書', '請負・施設外就労の作成と入金確認'), it('#/admin/monthly', '月別集計')]] : null,
     ['衛生', '🧼', [it('#/eisei', '衛生管理の記録', '店舗のHACCP・事業所の衛生')]],
     ['連絡', '📣', [it('#/contact', '連絡', '安否確認・行事・会議'), a ? it('#/contact/broadcast', '一斉連絡') : null]],
     ['防災・緊急', '🛟', [it('#/manual', '緊急・対応マニュアル', 'ケガ・火災・地震・虐待・苦情など'), it('#/bosai', '防災情報・ハザードマップ', '警報・避難場所・市の防災ポータル'),
@@ -5500,6 +5501,7 @@ async function showJigai(){
         const d = await api({ app:'jigaiSheet', ym });
         if (token !== viewToken) return;
         $('jgView').innerHTML = `<div class="sec-title">${ymL(d.ym)}の内容${d.company ? '　' + esc(d.company) : ''}</div>
+          ${d.rows.length ? `<a class="btn s wide" style="display:grid;place-items:center;text-decoration:none;color:var(--ink);margin-bottom:10px" href="#/admin/jigai-inv/${d.ym}">🧾 ${ymL(d.ym)}分の請求書を作る・見る</a>` : ''}
           <div class="counts" style="grid-template-columns:repeat(3,1fr)"><div style="background:var(--g2)"><b>${d.rows.length}</b><span>実施日数</span></div><div style="background:var(--g2)"><b>${d.totalHours}</b><span>労働時間</span></div><div style="background:var(--g1)"><b>${d.totalYen.toLocaleString()}</b><span>日給合計（円）</span></div></div>
           ${d.rows.length ? `<div class="tscroll"><table class="at-tbl bk"><thead><tr><th style="width:17%">日</th><th style="width:34%">就業時間</th><th>時間</th><th>人数</th><th style="width:22%">日給計</th></tr></thead><tbody>${d.rows.map(r =>
             `<tr><td class="n"><b>${r.day}</b><span class="small">${esc(r.wd)}</span></td><td class="n">${esc(r.start)}〜${esc(r.end)}</td><td class="n">${r.hours}</td><td class="n">${r.people}</td><td class="n"><b>${r.total.toLocaleString()}</b></td></tr><tr><td></td><td colspan="4" class="small" style="padding-top:0">${esc(r.names)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">この月の記録はありません。</div>'}`;
@@ -6314,24 +6316,25 @@ async function showUkeoi(){
   go(now);
 }
 
-/* ===== 請負の請求書（管理者）：「請負報告」の月の合計から明細を作り、確かめてから発行する ===== */
+/* ===== 請求書（管理者）：請負＝「請負報告」、施設外就労＝「施設外実績記録表」の月の記録から明細を作り、確かめてから発行する ===== */
 const UI_DUE = [['1-31','翌月末'],['1-10','翌月10日'],['1-15','翌月15日'],['1-20','翌月20日'],['1-25','翌月25日'],['2-31','翌々月末'],['','書かない']];
 let UI_DEMO = null;
 async function demoUkeoiInv(p){
   await new Promise(r => setTimeout(r, 200));
   const today = jst().toISOString().slice(0, 10), body = k => typeof p[k] === 'string' ? JSON.parse(p[k]) : p[k];
-  UI_DEMO = UI_DEMO || { conf:null, inv:[] };
-  if (p.app === 'ukeoiInvConf') { UI_DEMO.conf = body('conf'); UI_DEMO.conf.clients.forEach((c, i) => c.id = c.id || 'c' + i); return { message:'（デモ）保存しました' }; }
+  const src = p.src === 'jigai' || (p.data && body('data').src === 'jigai') ? 'jigai' : 'ukeoi', jg = src === 'jigai';
+  UI_DEMO = UI_DEMO || { ukeoi:null, jigai:null, inv:[] };
+  if (p.app === 'ukeoiInvConf') { UI_DEMO[src] = body('conf'); UI_DEMO[src].clients.forEach((c, i) => c.id = c.id || 'c' + i); return { message:'（デモ）保存しました' }; }
   if (p.app === 'ukeoiInvSet') { const x = UI_DEMO.inv.find(i => i.no === p.no); x.st = p.st; x.paid = p.paid || ''; return { message:'（デモ）変更しました' }; }
   if (p.app === 'ukeoiInvMake') {
     if (String(p.final) !== '1') throw apiErr('デモではPDFは作れません');
-    const d = body('data'), c = uiCalc(d.lines, UI_DEMO.conf.tax);
-    UI_DEMO.inv.unshift({ no:'U' + d.ym.replace('-', '') + '-0' + (UI_DEMO.inv.length + 1), ym:d.ym, clientId:d.clientId, client:UI_DEMO.conf.clients.find(x => x.id === d.clientId).name, date:d.date, due:d.due, total:c.total, tax:c.tax, raw:72100, st:'発行済', paid:'', url:'' });
+    const d = body('data'), c = uiCalc(d.lines, UI_DEMO[src].tax);
+    UI_DEMO.inv.unshift({ no:(jg ? 'S' : 'U') + d.ym.replace('-', '') + '-0' + (UI_DEMO.inv.length + 1), ym:d.ym, clientId:d.clientId, client:UI_DEMO[src].clients.find(x => x.id === d.clientId).name, date:d.date, due:d.due, total:c.total, tax:c.tax, raw:jg ? 39184 : 72100, st:'発行済', paid:'', url:'' });
     return { message:'（デモ）発行しました', files:[] };
   }
   const ym = p.ym || today.slice(0, 7);
-  return { ym, today, conf:UI_DEMO.conf, kinds:['野菜カット提供','冷凍食材袋詰め','レモン提供'], corp:{ name:'（デモ）みのり', rep:'', addr:'', tel:'' }, invoices:UI_DEMO.inv.slice(), left:[], date:today, due:today,
-    drafts:((UI_DEMO.conf || {}).clients || []).map(c => ({ clientId:c.id, raw:72100, days:18, notes:[{ day:today, t:'野菜カット提供：単価がいつもと違います（1つ140円）' }],
+  return { src, ym, today, conf:UI_DEMO[src], base:UI_DEMO.ukeoi || UI_DEMO.jigai, hourly:992, kinds: jg ? ['㈱見本の花'] : ['野菜カット提供','冷凍食材袋詰め','レモン提供'], corp:{ name:'（デモ）みのり', rep:'', addr:'', tel:'' }, invoices:UI_DEMO.inv.filter(x => x.no[0] === (jg ? 'S' : 'U')), left:[], date:today, due:today,
+    drafts:((UI_DEMO[src] || {}).clients || []).map(c => jg ? { clientId:c.id, raw:39184, days:9, notes:[{ day:today, t:'同じ時間の記録が3件あり、参加者が違います（最後の記録の「山本・市丸」2人で計算）' }], detail:[{ day:today, start:'12:00', end:'14:00', hours:2, people:2, amount:3968 }], lines:[{ name:'花の加工・検品', qty:39.5, unit:'時間', price:992, amount:39184, rate:10 }] } : ({ clientId:c.id, raw:72100, days:18, notes:[{ day:today, t:'野菜カット提供：単価がいつもと違います（1つ140円）' }],
       lines:[{ name:'野菜カット提供', qty:175, unit:'P', price:280, amount:49000, rate:10 }, { name:'冷凍食材袋詰め', qty:1480, unit:'P', price:10, amount:14800, rate:10 }, { name:'レモン提供', qty:'', unit:'', price:'', amount:8300, rate:10 }] })) };
 }
 /* 金額の計算（GAS の ukeoiInvCalc_ と同じ。税率ごとに1回だけ切り捨て） */
@@ -6342,8 +6345,10 @@ function uiCalc(lines, mode){
   const sum = Object.values(by).reduce((a, b) => a + b, 0), tax = rates.reduce((a, x) => a + x.tax, 0);
   return { rates, sum, tax, total: mode === 'ex' ? sum + tax : sum };
 }
-async function showUkeoiInv(ym, cid){
-  setTop({ title:'請負の請求書', back:true });
+async function showUkeoiInv(ym, cid, src){
+  src = src === 'jigai' ? 'jigai' : 'ukeoi';
+  const jg = src === 'jigai', word = jg ? '記録' : '報告', sheetName = jg ? '施設外実績記録表' : '請負報告';
+  setTop({ title:'請求書', back:true });
   if (!isAdmin()) { $('view').innerHTML = '<div class="note err">この画面は管理者だけが使えます。</div>'; return; }
   const token = viewToken, now = jst().toISOString().slice(0, 7);
   if (!/^\d{4}-\d{2}$/.test(ym)) ym = Number(jst().toISOString().slice(8, 10)) <= 15 ? (d => { d.setUTCDate(0); return d.toISOString().slice(0, 7); })(jst()) : now;
@@ -6352,10 +6357,10 @@ async function showUkeoiInv(ym, cid){
   const shift = n => new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1 + n, 1)).toISOString().slice(0, 7);
   $('view').innerHTML = '<div class="empty">読み込んでいます…</div>';
   let j;
-  try { j = await api({ app:'ukeoiInv', ym }); } catch (e) { if (token === viewToken) $('view').innerHTML = `<div class="note err">${esc(e.message)}</div>`; return; }
+  try { j = await api({ app:'ukeoiInv', ym, src }); } catch (e) { if (token === viewToken) $('view').innerHTML = `<div class="note err">${esc(e.message)}</div>`; return; }
   if (token !== viewToken) return;
   if (!j.conf) return uiConf(j, ym);
-  const reload = () => { if (/^#\/admin\/ukeoi-inv/.test(location.hash)) showUkeoiInv(ym, cid); };
+  const reload = () => { if (location.hash.startsWith('#/admin/' + src + '-inv')) showUkeoiInv(ym, cid, src); };
   cid = j.conf.clients.some(c => c.id === cid) ? cid : j.conf.clients[0].id;
   const client = j.conf.clients.find(c => c.id === cid), dr = j.drafts.find(d => d.clientId === cid);
   const cur = j.invoices.find(x => x.ym === ym && x.clientId === cid && x.st !== '取消');
@@ -6366,15 +6371,16 @@ async function showUkeoiInv(ym, cid){
     <div class="small">${esc(x.no)}　発行 ${md(x.date)}${x.due ? '　期限 ' + md(x.due) : ''}${x.paid ? '　入金 ' + md(x.paid) : ''}</div>${actions(x)}</div>`;
   const wait = j.invoices.filter(x => x.st === '発行済');
   const lines = dr.lines.map(l => ({ ...l }));
-  $('view').innerHTML = `<div class="g4" style="padding-top:12px">
+  $('view').innerHTML = `<div class="g4" style="padding-top:12px">${uiTabs(src, ym)}
     <div style="display:flex;align-items:center;gap:8px;margin:0 0 8px"><button class="btn s" id="uiPrev" aria-label="前の月" style="min-width:52px">‹</button><b style="flex:1;text-align:center;font-size:19px">${ymL(ym)}分</b><button class="btn s" id="uiNext" aria-label="次の月" style="min-width:52px" ${ym >= now ? 'disabled' : ''}>›</button></div>
     ${j.conf.clients.length > 1 ? `<div class="chips" style="margin-bottom:10px">${j.conf.clients.map(c => `<button class="chip mini" data-cid="${esc(c.id)}" aria-pressed="${c.id === cid}">${esc(c.name)}</button>`).join('')}</div>` : ''}
-    ${j.left.length ? `<div class="note err">どの請求先にも入っていない内容があります：${j.left.map(l => esc(l.name) + ' ' + yen(l.amount)).join('、')}。「請求書の設定」で請求先を選んでください。</div>` : ''}
-    ${cur ? card(cur) + (cur.raw !== dr.raw ? `<div class="note err">発行したあとに、この月の報告が変わっています（発行時 ${yen(cur.raw)} → 今 ${yen(dr.raw)}）。直すときは、取り消してから出し直してください。</div>` : '')
-      : !dr.lines.length ? '<div class="empty">この月に請求する報告はありません。</div>' : `
-    ${ym === now ? `<div class="note">まだ月の途中です（今日までの報告で計算しています）。発行は、月の最後の報告が入ってからがおすすめです。</div>` : ''}
-    ${dr.notes.length ? `<div class="box" style="border-left:5px solid var(--err)"><h3>発行の前に確認（${dr.notes.length}件）</h3>${dr.notes.map(n => `<div class="flag" style="margin-top:4px">${md(n.day)}　${esc(n.t)}</div>`).join('')}<div class="small" style="margin-top:6px">「請負報告」シートを直すと、ここにも反映されます。</div></div>` : ''}
-    <div class="sec-title">${esc(client.name)} ${esc(client.hon)}（報告 ${dr.days}日分）</div>
+    ${j.left.length ? `<div class="note err">どの請求先にも入っていない${jg ? '記録' : '内容'}があります：${j.left.map(l => esc(l.name) + ' ' + (jg ? l.count + '件' : yen(l.amount))).join('、')}。${jg ? '「請求書の設定」で請求先を足すか、記録の企業名を直してください。' : '「請求書の設定」で請求先を選んでください。'}</div>` : ''}
+    ${cur ? card(cur) + (cur.raw !== dr.raw ? `<div class="note err">発行したあとに、この月の${word}が変わっています（発行時 ${yen(cur.raw)} → 今 ${yen(dr.raw)}）。直すときは、取り消してから出し直してください。</div>` : '')
+      : !dr.lines.length ? '<div class="empty">この月に請求する' + word + 'はありません。</div>' + (dr.notes.length ? `<div class="box">${dr.notes.map(n => `<div class="flag">${md(n.day)}　${esc(n.t)}</div>`).join('')}</div>` : '') : `
+    ${ym === now ? `<div class="note">まだ月の途中です（今日までの${word}で計算しています）。発行は、月の最後の${word}が入ってからがおすすめです。</div>` : ''}
+    ${dr.notes.length ? `<div class="box" style="border-left:5px solid var(--err)"><h3>発行の前に確認（${dr.notes.length}件）</h3>${dr.notes.map(n => `<div class="flag" style="margin-top:4px">${md(n.day)}　${esc(n.t)}</div>`).join('')}<div class="small" style="margin-top:6px">「${sheetName}」シートを直すと、ここにも反映されます。</div></div>` : ''}
+    <div class="sec-title">${esc(client.name)} ${esc(client.hon)}（${word} ${dr.days}日分）</div>
+    ${dr.detail && dr.detail.length ? `<details class="box"><summary style="cursor:pointer"><b>日ごとの内訳</b>（請求書の2枚目に付きます）</summary><table class="at-tbl" style="margin-top:8px"><thead><tr><th>日</th><th style="width:34%">時間</th><th>人数</th><th style="width:28%">金額</th></tr></thead><tbody>${dr.detail.map(x => `<tr><td class="n">${md(x.day)}</td><td class="n">${esc(x.start)}〜${esc(x.end)}</td><td class="n">${x.people}人</td><td class="n">${yen(x.amount)}</td></tr>`).join('')}</tbody></table></details>` : ''}
     <div id="uiLines"></div><button class="btn s wide" id="uiAdd" style="min-height:44px">＋ 行を足す</button>
     <div class="box" id="uiSum" style="margin-top:10px"></div>
     <div class="box"><div class="fgrid"><label class="js-f"><span>発行日</span><input type="date" id="uiDate" value="${esc(j.date)}"></label><label class="js-f"><span>お支払期限</span><input type="date" id="uiDue" value="${esc(j.due)}"></label></div>
@@ -6383,10 +6389,10 @@ async function showUkeoiInv(ym, cid){
     ${wait.filter(x => !cur || x.no !== cur.no).length ? `<div class="sec-title">入金待ち（ほかの月・請求先）</div>${wait.filter(x => !cur || x.no !== cur.no).map(card).join('')}` : ''}
     ${j.invoices.length ? `<div class="sec-title">これまでの請求書</div><table class="at-tbl"><thead><tr><th style="width:30%">番号</th><th>請求先</th><th style="width:24%">金額</th><th style="width:20%">状態</th></tr></thead><tbody>${j.invoices.map(x => `<tr${x.st === '取消' ? ' style="opacity:.55"' : ''}><td class="n">${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.no)}</a>` : esc(x.no)}</td><td>${esc(x.client)}</td><td class="n">${yen(x.total)}</td><td>${x.st === '発行済' ? '入金待ち' : esc(x.st)}</td></tr>`).join('')}</tbody></table>` : ''}
     <button class="btn s wide" id="uiSet" style="margin-top:16px">請求書の設定</button></div>`;
-  const V = $('view'), nav = m => { location.hash = '#/admin/ukeoi-inv/' + m; };
+  const V = $('view'), nav = m => { location.hash = '#/admin/' + src + '-inv/' + m; };
   $('uiPrev').onclick = () => nav(shift(-1)); $('uiNext').onclick = () => nav(shift(1));
   $('uiSet').onclick = () => uiConf(j, ym);
-  V.querySelectorAll('[data-cid]').forEach(b => b.onclick = () => showUkeoiInv(ym, b.dataset.cid));
+  V.querySelectorAll('[data-cid]').forEach(b => b.onclick = () => showUkeoiInv(ym, b.dataset.cid, src));
   const set = (no, st, paid) => runAction(() => apiPost({ app:'ukeoiInvSet', no, st, paid: paid || '' }), reload);
   V.querySelectorAll('[data-void]').forEach(b => b.onclick = () => confirmSheet('請求書を取り消しますか？', b.dataset.void + ' を取消にします。番号とPDFは残り、同じ月の請求書を新しい番号で出し直せます。', '取り消す', () => set(b.dataset.void, '取消'), true));
   V.querySelectorAll('[data-unpaid]').forEach(b => b.onclick = () => confirmSheet('入金を取り消しますか？', b.dataset.unpaid + ' を入金待ちに戻します。', '戻す', () => set(b.dataset.unpaid, '発行済')));
@@ -6398,7 +6404,7 @@ async function showUkeoiInv(ym, cid){
   const sumDraw = () => {
     const c = uiCalc(lines, j.conf.tax), ex = j.conf.tax === 'ex', diff = c.sum - dr.raw;
     $('uiSum').innerHTML = `${c.rates.map(r => r.rate ? `<div class="small">${r.rate}%対象 ${yen(r.sum)}　${ex ? '' : 'うち'}消費税 ${yen(r.tax)}</div>` : `<div class="small">対象外 ${yen(r.sum)}</div>`).join('')}
-      <div style="display:flex;align-items:baseline;justify-content:space-between;margin-top:4px"><b>ご請求額（税込）</b><b style="font-size:24px">${yen(c.total)}</b></div>${diff ? `<div class="flag">報告の合計（${yen(dr.raw)}）と ${yen(Math.abs(diff))} ${diff > 0 ? '多い' : '少ない'}金額です</div>` : ''}`;
+      <div style="display:flex;align-items:baseline;justify-content:space-between;margin-top:4px"><b>ご請求額（税込）</b><b style="font-size:24px">${yen(c.total)}</b></div>${diff ? `<div class="flag">${word}の合計（${yen(dr.raw)}）と ${yen(Math.abs(diff))} ${diff > 0 ? '多い' : '少ない'}金額です${jg ? '。日ごとの内訳は付きません' : ''}</div>` : ''}`;
   };
   const lineDraw = () => {
     $('uiLines').innerHTML = lines.map((l, i) => { const auto = l.qty !== '' && l.price !== ''; return `<div class="box"><label class="js-f"><span>品目</span><input data-l="${i}" data-f="name" value="${esc(l.name)}" maxlength="60"></label>
@@ -6419,20 +6425,24 @@ async function showUkeoiInv(ym, cid){
   };
   lineDraw(); sumDraw();
   $('uiAdd').onclick = () => { lines.push({ name:'', qty:'', unit:'', price:'', amount:'', rate:10 }); lineDraw(); };
-  const data = () => ({ ym, clientId:cid, date:$('uiDate').value, due:$('uiDue').value, note:$('uiNote').value, lines });
+  const data = () => ({ src, ym, clientId:cid, date:$('uiDate').value, due:$('uiDue').value, note:$('uiNote').value, lines });
   $('uiPv').onclick = () => { const d = data(); pdfOverlay('請求書のプレビュー（保存しません）', () => apiPost({ app:'ukeoiInvMake', data:d }), '請求書を作っています…'); };
   $('uiGo').onclick = () => { const d = data(); confirmSheet('請求書を発行しますか？', `${client.name} ${client.hon}　${ymL(ym)}分　${yen(uiCalc(lines, j.conf.tax).total)}。番号を付けてPDFをドライブに保存します（相手には送りません）。`, '発行する', () => {
     closeSheet(); pdfOverlay('請求書', async () => { const r = await apiPost({ app:'ukeoiInvMake', final:'1', data:d }); reload(); return r; }, '請求書を発行しています…'); }); };
 }
-/* 請求書の設定 */
+const uiTabs = (src, ym) => `<div class="tabs mini" role="tablist" style="margin-bottom:12px">${[['ukeoi', '請負業務'], ['jigai', '施設外就労']].map(([k, l]) => `<button class="tab" role="tab" aria-selected="${k === src}" onclick="location.hash='#/admin/${k}-inv/${ym}'">${l}</button>`).join('')}</div>`;
+/* 請求書の設定（請求元・振込先・期限・備考は共通、請求先と税込/税抜は種類ごと） */
 function uiConf(j, ym){
-  const c = j.conf ? JSON.parse(JSON.stringify(j.conf)) : { issuer:{ ...j.corp }, bank:'', note:'お振込み手数料は御社にてご負担をお願いいたします。', tax:'', due:'1-31', clients:[{ name:'', hon:'御中', kinds:[] }] };
+  const src = j.src === 'jigai' ? 'jigai' : 'ukeoi', jg = src === 'jigai', B = j.base;
+  const newClient = co => ({ name: co || '', hon:'御中', kinds:[], ...(jg ? { company: co || '', hourly: j.hourly } : {}) });
+  const c = j.conf ? JSON.parse(JSON.stringify(j.conf)) : { issuer: B ? { ...B.issuer } : { ...j.corp }, bank: B ? B.bank : '', note: B ? B.note : 'お振込み手数料は御社にてご負担をお願いいたします。', tax:'', due: B ? B.due : '1-31', clients: jg && j.kinds.length ? j.kinds.map(newClient) : [newClient()] };
+  c.clients.forEach(x => { x.kinds = x.kinds || []; });
   const f = (k, l, v, ph, req) => `<label class="js-f"><span>${l}${req ? '<em>必須</em>' : ''}</span><input data-i="${k}" value="${esc(v || '')}" placeholder="${esc(ph || '')}"></label>`;
   const draw = () => {
-    $('view').innerHTML = `<div class="g4" style="padding-top:12px">${j.conf ? '' : '<div class="note">はじめに1回だけ、請求書に載せる内容を入れてください。ここで保存した内容は公開されません（管理者だけが見られます）。</div>'}
+    $('view').innerHTML = `<div class="g4" style="padding-top:12px">${uiTabs(src, ym)}${j.conf ? '' : B ? '<div class="note">請求元と振込先は、もう片方の請求書の設定を引き継いでいます（ここで直すと両方に反映されます）。税込・税抜と請求先を確認して保存してください。</div>' : '<div class="note">はじめに1回だけ、請求書に載せる内容を入れてください。ここで保存した内容は公開されません（管理者だけが見られます）。</div>'}
       <div class="box"><h3>請求元（自分の会社・法人）</h3><div class="fgrid">${f('name', '名称', c.issuer.name, '', 1)}${f('rep', '代表者', c.issuer.rep, '例：代表取締役 ○○ ○○')}${f('zip', '郵便番号', c.issuer.zip, '819-0000')}${f('addr', '所在地', c.issuer.addr)}${f('tel', '電話番号', c.issuer.tel)}${f('tanto', '担当者', c.issuer.tanto)}${f('regNo', '登録番号（インボイス）', c.issuer.regNo, 'T＋13桁')}</div>
         <div class="small">登録番号が空のときは、請求書に載りません。</div></div>
-      <div class="box"><h3>お金のこと</h3><div class="js-f"><span>報告の金額（野菜カット 1P 280円など）は<em>必須</em></span><div class="chips">${[['in', '税込'], ['ex', '税抜（消費税を足して請求）']].map(([k, t]) => `<button class="chip" data-tax="${k}" aria-pressed="${c.tax === k}">${t}</button>`).join('')}</div></div>
+      <div class="box"><h3>お金のこと</h3><div class="js-f"><span>${jg ? '請求する時給' : '報告の金額（野菜カット 1P 280円など）'}は<em>必須</em></span><div class="chips">${[['in', '税込'], ['ex', '税抜（消費税を足して請求）']].map(([k, t]) => `<button class="chip" data-tax="${k}" aria-pressed="${c.tax === k}">${t}</button>`).join('')}</div></div>
         <label class="js-f"><span>お支払期限</span><select class="in" id="ucDue">${UI_DUE.map(([k, t]) => `<option value="${k}"${k === c.due ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
         <label class="js-f"><span>お振込先</span><textarea class="in" id="ucBank" rows="3" placeholder="銀行名・支店・種別・番号・名義">${esc(c.bank)}</textarea></label>
         <label class="js-f"><span>備考（毎回載せる文）</span><textarea class="in" id="ucNote" rows="3">${esc(c.note)}</textarea></label></div>
@@ -6440,9 +6450,9 @@ function uiConf(j, ym){
         <label class="js-f"><span>名称<em>必須</em></span><input data-n="${i}" data-f="name" value="${esc(x.name)}"></label>
         <label class="js-f"><span>敬称</span><select class="in" data-n="${i}" data-f="hon">${['御中', '様'].map(h => `<option${h === x.hon ? ' selected' : ''}>${h}</option>`).join('')}</select></label>
         <label class="js-f"><span>郵便番号</span><input data-n="${i}" data-f="zip" value="${esc(x.zip || '')}"></label><label class="js-f"><span>住所</span><input data-n="${i}" data-f="addr" value="${esc(x.addr || '')}"></label>
-        ${c.clients.length > 1 ? `<div class="js-f"><span>この請求先に請求する内容（選ばなければ「残り全部」）</span><div class="chips">${j.kinds.map((k, n) => `<button class="chip mini" data-kc="${i}" data-kn="${n}" aria-pressed="${x.kinds.includes(k)}">${esc(k)}</button>`).join('')}</div></div>
+        ${jg ? `<label class="js-f"><span>1人1時間あたりの金額（円）<em>必須</em></span><input data-n="${i}" data-f="hourly" inputmode="numeric" value="${esc(x.hourly || '')}"></label><label class="js-f"><span>記録に書いている企業名<em>必須</em></span><input data-n="${i}" data-f="company" list="ucCo" value="${esc(x.company || '')}"></label>${c.clients.length > 1 ? `<button class="link" data-cdel="${i}" style="color:var(--err);padding-left:0">この請求先を外す</button>` : ''}` : c.clients.length > 1 ? `<div class="js-f"><span>この請求先に請求する内容（選ばなければ「残り全部」）</span><div class="chips">${j.kinds.map((k, n) => `<button class="chip mini" data-kc="${i}" data-kn="${n}" aria-pressed="${x.kinds.includes(k)}">${esc(k)}</button>`).join('')}</div></div>
         <button class="link" data-cdel="${i}" style="color:var(--err);padding-left:0">この請求先を外す</button>` : ''}</div>`).join('')}
-      <button class="btn s wide" id="ucAdd" style="min-height:44px">＋ 請求先を足す</button>
+      ${jg ? `<datalist id="ucCo">${j.kinds.map(k => `<option value="${esc(k)}">`).join('')}</datalist>` : ''}<button class="btn s wide" id="ucAdd" style="min-height:44px">＋ 請求先を足す</button>
       <div class="row2" style="display:flex;gap:10px;margin-top:14px">${j.conf ? '<button class="btn s" id="ucNo">戻る</button>' : ''}<button class="btn p" id="ucSave" style="flex:1">設定を保存</button></div></div>`;
     const V = $('view');
     V.querySelectorAll('[data-i]').forEach(el => el.oninput = () => c.issuer[el.dataset.i] = el.value);
@@ -6451,12 +6461,12 @@ function uiConf(j, ym){
     V.querySelectorAll('[data-kc]').forEach(b => b.onclick = () => { const ks = c.clients[Number(b.dataset.kc)].kinds, k = j.kinds[Number(b.dataset.kn)], at = ks.indexOf(k); if (at < 0) ks.push(k); else ks.splice(at, 1); b.setAttribute('aria-pressed', at < 0); });
     V.querySelectorAll('[data-cdel]').forEach(b => b.onclick = () => { c.clients.splice(Number(b.dataset.cdel), 1); if (c.clients.length === 1) c.clients[0].kinds = []; draw(); });
     $('ucDue').onchange = e => c.due = e.target.value; $('ucBank').oninput = e => c.bank = e.target.value; $('ucNote').oninput = e => c.note = e.target.value;
-    $('ucAdd').onclick = () => { c.clients.push({ name:'', hon:'御中', kinds:[] }); draw(); };
-    if ($('ucNo')) $('ucNo').onclick = () => showUkeoiInv(ym);
+    $('ucAdd').onclick = () => { c.clients.push(newClient()); draw(); };
+    if ($('ucNo')) $('ucNo').onclick = () => showUkeoiInv(ym, '', src);
     $('ucSave').onclick = () => {
-      const miss = !c.issuer.name ? '請求元の名称' : !c.tax ? '「税込」か「税抜」か' : c.clients.some(x => !x.name) ? '請求先の名称' : '';
+      const miss = !c.issuer.name ? '請求元の名称' : !c.tax ? '「税込」か「税抜」か' : c.clients.some(x => !x.name) ? '請求先の名称' : jg && c.clients.some(x => !x.company || !(Number(x.hourly) > 0)) ? '時給と企業名' : '';
       if (miss) { toast(miss + 'を入れてください'); return; }
-      runAction(() => apiPost({ app:'ukeoiInvConf', conf:c }), () => { if (/^#\/admin\/ukeoi-inv/.test(location.hash)) showUkeoiInv(ym); });
+      runAction(() => apiPost({ app:'ukeoiInvConf', src, conf:c }), () => { if (location.hash.startsWith('#/admin/' + src + '-inv')) showUkeoiInv(ym, '', src); });
     };
   };
   draw(); window.scrollTo(0, 0);
