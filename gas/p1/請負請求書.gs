@@ -38,7 +38,7 @@ function appUkeoiInvConfSave_(c, src) {
     issuer: { name: s(is.name), rep: s(is.rep), zip: s(is.zip, 10), addr: s(is.addr), tel: s(is.tel, 20), regNo: regNo, tanto: s(is.tanto, 30) },
     bank: s(c.bank, 300), note: s(c.note, 300), tax: c.tax === 'ex' ? 'ex' : c.tax === 'in' ? 'in' : '',
     due: ['1-31', '1-10', '1-15', '1-20', '1-25', '2-31', ''].indexOf(c.due) >= 0 ? c.due : '1-31',
-    clients: (c.clients || []).slice(0, 20).map((x, i) => ({ id: s(x.id, 20) || 'c' + Date.now().toString(36) + i, name: s(x.name), hon: x.hon === '様' ? '様' : '御中', zip: s(x.zip, 10), addr: s(x.addr), kinds: (x.kinds || []).map(k => s(k)).filter(Boolean), company: s(x.company), hourly: Number(x.hourly) || 0 })).filter(x => x.name)
+    clients: (c.clients || []).slice(0, 20).map((x, i) => ({ id: s(x.id, 20) || 'c' + Date.now().toString(36) + i, name: s(x.name), hon: x.hon === '様' ? '様' : '御中', zip: s(x.zip, 10), addr: s(x.addr), kinds: (x.kinds || []).map(k => s(k)).filter(Boolean), company: s(x.company) })).filter(x => x.name)
   };
   if (!out.issuer.name) throw new Error('請求元の名称を入れてください');
   if (out.issuer.regNo && !/^T\d{13}$/.test(out.issuer.regNo)) throw new Error('登録番号は T と13桁の数字です（今は数字 ' + out.issuer.regNo.replace(/\D/g, '').length + '桁）');
@@ -50,10 +50,9 @@ function appUkeoiInvConfSave_(c, src) {
     out.clients.forEach(x => {
       delete x.kinds;
       if (!x.company) throw new Error('「' + x.name + '」の、記録に書いている企業名を入れてください');
-      if (!(x.hourly > 0 && x.hourly < 100000)) throw new Error('「' + x.name + '」の時給を入れてください');
       const k = jigaiInvCo_(x.company); if (co[k]) throw new Error('企業名「' + x.company + '」が2つの請求先に入っています'); co[k] = 1;
     });
-  } else out.clients.forEach(x => { delete x.company; delete x.hourly; });
+  } else out.clients.forEach(x => { delete x.company; });
   if (src === 'ukeoi' && out.clients.filter(x => !x.kinds.length).length > 1) throw new Error('請求先が2つ以上あるときは、どの請負内容をどこに請求するかを選んでください（選ばなくてよいのは1つだけです）');
   const seen = {};
   if (src === 'ukeoi') out.clients.forEach(x => x.kinds.forEach(k => { if (seen[k]) throw new Error('「' + k + '」が2つの請求先に入っています'); seen[k] = 1; }));
@@ -62,7 +61,9 @@ function appUkeoiInvConfSave_(c, src) {
   if (src === 'jigai') all.jigai = { tax: out.tax, clients: out.clients }; else { all.tax = out.tax; all.clients = out.clients; }
   const json = JSON.stringify(all);
   if (json.length > 8000) throw new Error('設定が長すぎます');
+  const rates = src === 'jigai' && c.rates ? jigaiRatesClean_(c.rates) : null;
   PROPS_.setProperty('UKEOI_INV_CONF', json);
+  if (rates) { PROPS_.setProperty('JIGAI_RATES', JSON.stringify(rates)); JIGAI_RATES_CACHE_ = null; }
   return { message: '請求書の設定を保存しました', conf: out };
 }
 
@@ -117,6 +118,30 @@ function ukeoiInvDrafts_(reports, conf) {
 }
 
 /* ===== 施設外就労 ===== */
+/**
+ * 1人1時間あたりの金額。[この日から, 円] を新しい順に。タイムシートと請求書の両方で使う
+ *  設定画面で直すとスクリプトプロパティ JIGAI_RATES に入り、そちらを使う（下は最初の値＝福岡県の最低賃金の改定日と額）
+ *  日付で持つのは、時給が変わっても、変わる前の月を作り直したときに金額が変わらないようにするため
+ */
+const JIGAI_RATES_DEF_ = [['2026-10-04', 1114], ['2025-11-16', 1057], ['2000-01-01', 992]];
+let JIGAI_RATES_CACHE_ = null;
+function jigaiRates_() {
+  if (JIGAI_RATES_CACHE_) return JIGAI_RATES_CACHE_;
+  let r = null; try { r = JSON.parse(prop_('JIGAI_RATES') || 'null'); } catch (e) {}
+  return (JIGAI_RATES_CACHE_ = r && r.length ? r : JIGAI_RATES_DEF_);
+}
+/** その日（Date か yyyy-MM-dd）の時給 */
+function jigaiHourly_(d) {
+  const day = d instanceof Date ? Utilities.formatDate(d, 'Asia/Tokyo', 'yyyy-MM-dd') : String(d), r = jigaiRates_();
+  return (r.find(x => day >= x[0]) || r[r.length - 1])[1];
+}
+function jigaiRatesClean_(list) {
+  const out = (list || []).map(x => [String(x[0] || '').trim(), Number(String(x[1] == null ? '' : x[1]).normalize('NFKC').replace(/[,円\s]/g, ''))]).filter(x => x[0] || x[1]);
+  if (!out.length) throw new Error('時給を1つ以上入れてください');
+  out.forEach(x => { if (!/^\d{4}-\d{2}-\d{2}$/.test(x[0])) throw new Error('時給の「いつから」の日付を入れてください'); if (!(x[1] > 0 && x[1] < 100000)) throw new Error('時給の金額を確認してください'); });
+  if (new Set(out.map(x => x[0])).size !== out.length) throw new Error('時給の「いつから」に同じ日付が2つあります');
+  return out.sort((a, b) => b[0].localeCompare(a[0])).slice(0, 20);
+}
 /** 企業名の書き方のちがい（㈱・株式会社・空白）をそろえる */
 function jigaiInvCo_(s) { return String(s || '').normalize('NFKC').replace(/\(株\)|株式会社|\s/g, ''); }
 
@@ -133,7 +158,7 @@ function jigaiInvRecs_(ym) {
   })).filter(x => x.day && (!ym || x.day.slice(0, 7) === ym));
 }
 
-/** 就労先ごとの明細案。金額＝1日ごとに（時間×時給を四捨五入）×人数（タイムシートと同じ計算） */
+/** 就労先ごとの明細案。金額＝1日ごとに（時間×その日の時給を四捨五入）×人数（タイムシートと同じ計算） */
 function jigaiInvDrafts_(ym, conf) {
   const hm = m => Math.floor(m / 60) + ':' + ('0' + m % 60).slice(-2);
   const left = {}, recs = jigaiInvRecs_(ym).sort((a, b) => a.day.localeCompare(b.day));   // 同じ日の中は、シートの上から順のまま
@@ -165,10 +190,11 @@ function jigaiInvDrafts_(ym, conf) {
       }
       h = Math.round(h * 100) / 100;
       if (r.said && Math.abs(r.said - h) > 0.06) note('記録の就業時間（' + r.said + '時間）と、開始・終了からの計算（' + h + '時間）が違います');
-      const n = r.names.length, amount = Math.round(h * d.client.hourly) * n, work = r.work || usual;
-      detail.push({ day: r.day, start: hm(r.start), end: hm(r.end), hours: h, people: n, amount: amount });
-      const m = map[work] = map[work] || { name: work, qty: 0, amount: 0 };
-      m.qty += h * n; m.amount += amount;
+      const n = r.names.length, rate = jigaiHourly_(r.day), per = Math.round(h * rate), amount = per * n, work = r.work || usual;
+      detail.push({ day: r.day, start: hm(r.start), end: hm(r.end), hours: h, people: n, rate: rate, amount: amount });
+      // 1日の時間ごとに「1人分の日給 × 延べ人数」の行にする（端数が出ず、タイムシートの日給と同じになる）
+      const mk = work + '|' + h + '|' + per, m = map[mk] = map[mk] || { name: work + '（1日' + h + '時間）', qty: 0, price: per, amount: 0 };
+      m.qty += n; m.amount += amount;
     });
     if (same) d.notes.push({ day: '', t: '同じ内容の記録が' + same + '件重なっています（1回分だけ計算）' });
     const raw = detail.reduce((a, x) => a + x.amount, 0);
@@ -177,10 +203,7 @@ function jigaiInvDrafts_(ym, conf) {
       if (ts !== raw) d.notes.push({ day: '', t: '「施設外タイムシート」の合計（' + ts.toLocaleString() + '円）と違います。タイムシートも渡すときは、記録を直してそろえてください' });
     }
     return { clientId: d.client.id, raw: raw, days: Object.keys(detail.reduce((o, x) => { o[x.day] = 1; return o; }, {})).length, notes: d.notes, detail: detail,
-      lines: Object.keys(map).map(k => map[k]).map(m => {
-        const qty = Math.round(m.qty * 100) / 100, ok = Math.round(qty * d.client.hourly) === m.amount;
-        return { name: m.name, qty: qty, unit: '時間', price: ok ? d.client.hourly : '', amount: m.amount, rate: 10 };
-      }) };
+      lines: Object.keys(map).map(k => map[k]).map(m => ({ name: m.name, qty: m.qty, unit: '人', price: m.price, amount: m.amount, rate: 10 })) };
   }) };
 }
 
@@ -197,7 +220,7 @@ function appUkeoiInv_(ym, src) {
   if (src === 'jigai') jigaiInvRecs_('').forEach(r => { if (r.company) kinds[r.company] = 1; });
   else ukeoiAll_().forEach(r => r.lines.forEach(l => kinds[l.name] = 1));
   let corp = {}; try { corp = (JSON.parse(prop_('KASAN_CONF') || '{}').corp) || {}; } catch (e) {}
-  const res = { src: src, ym: ym, today: today, conf: conf, base: old ? { issuer: old.issuer, bank: old.bank, note: old.note, due: old.due } : null, hourly: Number(prop_('JIGAI_HOURLY', 992)) || 992, kinds: Object.keys(kinds), corp: { name: corp.name || '', rep: corp.rep || '', addr: corp.addr || '', tel: corp.tel || '' },
+  const res = { src: src, ym: ym, today: today, conf: conf, base: old ? { issuer: old.issuer, bank: old.bank, note: old.note, due: old.due } : null, rates: jigaiRates_(), kinds: Object.keys(kinds), corp: { name: corp.name || '', rep: corp.rep || '', addr: corp.addr || '', tel: corp.tel || '' },
     invoices: ukeoiInvList_().filter(x => x.no.charAt(0) === UKEOI_INV_SRC_[src].pre).reverse(), drafts: [], left: [] };
   if (conf) {
     const d = ukeoiInvDraftsOf_(src, ym, conf);
@@ -389,18 +412,18 @@ function ukeoiInvDraw_(sh, v, conf, no) {
 
 /** 2枚目：日ごとの内訳（施設外就労）。利用者の名前は載せず、人数だけにする */
 function ukeoiInvDetail_(sh, v, conf, no) {
-  const T = ukeoiInvTxt_, al = ['left', 'center', 'right', 'right', 'right'], n = v.detail.length;
-  [130, 170, 90, 90, 150].forEach((w, i) => sh.setColumnWidth(i + 1, w));
+  const T = ukeoiInvTxt_, al = ['left', 'center', 'right', 'right', 'right', 'right'], n = v.detail.length;
+  [130, 150, 70, 90, 80, 110].forEach((w, i) => sh.setColumnWidth(i + 1, w));
   sh.setHiddenGridlines(true);
   const put = (r, vals, bold, bg) => vals.forEach((x, i) => { const g = sh.getRange(r, i + 1); g.setValue(T(x)).setFontSize(10).setFontWeight(bold ? 'bold' : 'normal').setHorizontalAlignment(al[i]).setVerticalAlignment('middle'); if (bg) g.setBackground(bg); });
-  sh.getRange(1, 1, 1, 5).merge(); sh.getRange(1, 1).setValue(T('内訳　' + v.title + '（' + v.ym.slice(0, 4) + '年' + Number(v.ym.slice(5, 7)) + '月分）')).setFontSize(14).setFontWeight('bold').setHorizontalAlignment('left').setVerticalAlignment('middle');
+  sh.getRange(1, 1, 1, 6).merge(); sh.getRange(1, 1).setValue(T('内訳　' + v.title + '（' + v.ym.slice(0, 4) + '年' + Number(v.ym.slice(5, 7)) + '月分）')).setFontSize(14).setFontWeight('bold').setHorizontalAlignment('left').setVerticalAlignment('middle');
   sh.setRowHeight(1, 34);
-  sh.getRange(2, 1, 1, 5).merge(); sh.getRange(2, 1).setValue(T('請求書番号：' + no + '　　' + v.client.name + '　' + v.client.hon + '　　時給 ' + ukeoiInvYen_(v.client.hourly) + '（' + (conf.tax === 'ex' ? '税抜' : '税込') + '）')).setFontSize(10).setFontWeight('normal').setHorizontalAlignment('left').setVerticalAlignment('middle');
-  put(4, ['実施日', '就業時間', '時間', '人数', '金額'], true, '#eef2ee');
-  v.detail.forEach((x, i) => { const w = '日月火水木金土'[new Date(x.day + 'T00:00:00Z').getUTCDay()]; put(5 + i, [Number(x.day.slice(5, 7)) + '月' + Number(x.day.slice(8)) + '日（' + w + '）', x.start + ' 〜 ' + x.end, x.hours, x.people + '人', ukeoiInvYen_(x.amount)]); sh.setRowHeight(5 + i, 23); });
+  sh.getRange(2, 1, 1, 6).merge(); sh.getRange(2, 1).setValue(T('請求書番号：' + no + '　　' + v.client.name + '　' + v.client.hon + '　　金額は' + (conf.tax === 'ex' ? '税抜' : '税込'))).setFontSize(10).setFontWeight('normal').setHorizontalAlignment('left').setVerticalAlignment('middle');
+  put(4, ['実施日', '就業時間', '時間', '時給', '人数', '金額'], true, '#eef2ee');
+  v.detail.forEach((x, i) => { const w = '日月火水木金土'[new Date(x.day + 'T00:00:00Z').getUTCDay()]; put(5 + i, [Number(x.day.slice(5, 7)) + '月' + Number(x.day.slice(8)) + '日（' + w + '）', x.start + ' 〜 ' + x.end, x.hours, ukeoiInvYen_(x.rate), x.people + '人', ukeoiInvYen_(x.amount)]); sh.setRowHeight(5 + i, 23); });
   const sum = f => Math.round(v.detail.reduce((a, x) => a + f(x), 0) * 100) / 100;
-  put(5 + n, ['合計', n + '回', sum(x => x.hours), '延べ' + sum(x => x.people) + '人', ukeoiInvYen_(sum(x => x.amount))], true, '#eef2ee');
-  sh.getRange(4, 1, n + 2, 5).setBorder(true, true, true, true, true, true, '#888888', SpreadsheetApp.BorderStyle.SOLID);
+  put(5 + n, ['合計', n + '回', sum(x => x.hours), '', '延べ' + sum(x => x.people) + '人', ukeoiInvYen_(sum(x => x.amount))], true, '#eef2ee');
+  sh.getRange(4, 1, n + 2, 6).setBorder(true, true, true, true, true, true, '#888888', SpreadsheetApp.BorderStyle.SOLID);
   if (sh.getMaxRows() > n + 6) sh.deleteRows(n + 7, sh.getMaxRows() - n - 6);
-  if (sh.getMaxColumns() > 5) sh.deleteColumns(6, sh.getMaxColumns() - 5);
+  if (sh.getMaxColumns() > 6) sh.deleteColumns(7, sh.getMaxColumns() - 6);
 }

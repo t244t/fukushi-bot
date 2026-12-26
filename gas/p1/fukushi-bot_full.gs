@@ -1737,7 +1737,7 @@ function transferToTimeSheetFromRecord() {
   const workMinutes = (end - start) / 60000 - breakMinutes;
   const workHoursValue = Math.round((workMinutes / 60) * 100) / 100;
 
-  const hourlyWage = Number(prop_('JIGAI_HOURLY', 992)) || 992;
+  const hourlyWage = jigaiHourly_(date);
   const dailyWagePerPerson = Math.round(workHoursValue * hourlyWage);
   const dailyWageTotal = dailyWagePerPerson * userCount;
 
@@ -6878,7 +6878,7 @@ function appJigaiInfo_() {
       if (!isNaN(d.getTime())) { const k = Utilities.formatDate(d, 'Asia/Tokyo', 'yyyy-MM'); months[k] = (months[k] || 0) + 1; }
     });
   }
-  return { current: appJigaiMonth_(t), sheetYm, hourly: Number(prop_('JIGAI_HOURLY', 992)) || 992, months: Object.keys(months).sort().reverse().slice(0, 18).map(k => ({ ym: k, count: months[k] })) };
+  return { current: appJigaiMonth_(t), sheetYm, hourly: jigaiHourly_(new Date()), months: Object.keys(months).sort().reverse().slice(0, 18).map(k => ({ ym: k, count: months[k] })) };
 }
 
 /** 指定の月（yyyy-MM）で報告書を作り直す。pdf=true ならPDFも保存 */
@@ -7024,13 +7024,12 @@ function appRecordPeople_(name) {
 /***************************************************************
  * ★ 施設外タイムシート（企業への請求のもと）の月替わり・作り直し
  *  C3 実施月 ／ C4 企業名 ／ 7〜37行：A日付 B曜日 C開始 D終了 E休憩 F労働時間 G実務人数 I日給(1人) J日給(人数分) K備考(参加者)
- *  F38 合計労働時間 ／ J38 日給合計 ／ 時給はスクリプトプロパティ JIGAI_HOURLY（既定 992円）
+ *  F38 合計労働時間 ／ J38 日給合計 ／ 時給は日付ごと（請負請求書.gs の jigaiHourly_）
  ***************************************************************/
 function appJigaiSheetData_(ym) {
   ym = /^\d{4}-\d{2}$/.test(ym || '') ? ym : Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM');
   const src = getSS_().getSheetByName('施設外実績記録表');
   const rows = src && src.getLastRow() >= 2 ? src.getRange(2, 1, src.getLastRow() - 1, 11).getValues() : [];
-  const hourly = Number(prop_('JIGAI_HOURLY', 992)) || 992;
   const tm = v => v instanceof Date ? Utilities.formatDate(v, 'Asia/Tokyo', 'HH:mm') : String(v || '').slice(0, 5);
   const byDay = {};
   let company = '';
@@ -7049,10 +7048,10 @@ function appJigaiSheetData_(ym) {
     const o = byDay[day];
     const mins = (appMin_(o.end) || 0) - (appMin_(o.start) || 0) - o.rest;
     const hours = Math.round(mins / 60 * 100) / 100;
-    const per = Math.round(hours * hourly);
+    const per = Math.round(hours * jigaiHourly_(ym + '-' + ('0' + day).slice(-2)));
     return { day, wd: wd[new Date(Y, M - 1, day).getDay()], start: o.start, end: o.end, rest: o.rest, hours, people: o.names.length, per, total: per * o.names.length, names: o.names.join(',') };
   });
-  return { ym, company, hourly, rows: list, totalHours: Math.round(list.reduce((a, r) => a + r.hours, 0) * 100) / 100, totalYen: list.reduce((a, r) => a + r.total, 0) };
+  return { ym, company, hourly: jigaiHourly_(ym + '-31'), rows: list, totalHours: Math.round(list.reduce((a, r) => a + r.hours, 0) * 100) / 100, totalYen: list.reduce((a, r) => a + r.total, 0) };
 }
 
 function appJigaiSheetBuild_(ym, pdf) {
