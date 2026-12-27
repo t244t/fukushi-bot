@@ -57,9 +57,9 @@ function ukeoiAll_() {
   if (!sh) throw new Error('「' + UKEOI_SHEET_ + '」シートがありません');
   if (sh.getLastRow() < 2) return [];
   const list = sh.getRange(2, 1, sh.getLastRow() - 1, Math.max(9, Math.min(10, sh.getLastColumn()))).getValues().map(ukeoiRow_).filter(Boolean);
-  // 同じ日・同じ店舗・同じ内容の報告が2件あれば、2件目に印を付ける（集計からは外さない）
+  // 同じ日・同じ店舗・同じ内容の報告が2件あれば（フォームの二重送信）、2件目に dup の印を付けて、合計・請求書・通知から外す（一覧には残す）
   const seen = {};
-  list.filter(x => x.lines.length).forEach(x => { const k = [x.day, x.store].concat(x.lines.map(l => l.name + '|' + l.qty + '|' + l.amount)).join('/'); if (seen[k]) x.notes.push('同じ内容の報告がもう1件あります'); seen[k] = 1; });
+  list.filter(x => x.lines.length).forEach(x => { const k = [x.day, x.store].concat(x.lines.map(l => l.name + '|' + (l.qty == null && l.amount == null ? l.raw : l.qty + '|' + l.amount))).join('/'); if (seen[k]) { x.dup = true; x.amount = 0; x.notes.push('同じ内容の報告がもう1件あるため、合計に入れていません'); } seen[k] = 1; });
   return list;
 }
 
@@ -94,11 +94,16 @@ function notifyTodaysTaskDaily() {
     if (sent.day !== today) sent = { day: today, keys: [] };
     const all = ukeoiAll_();
     const key = x => x.stamp + '|' + x.store;
-    const fresh = all.filter(x => x.day === today && sent.keys.indexOf(key(x)) < 0);
-    if (!fresh.length) return;
+    const unsent = all.filter(x => x.day === today && sent.keys.indexOf(key(x)) < 0);
+    const fresh = unsent.filter(x => !x.dup);                          // 二重送信の2件目は知らせない
+    if (!fresh.length) {
+      // 2件目も「知らせ済み」にしておく（あとでシートの1件目を消しても、もう一度知らせないように）
+      if (unsent.length) { sent.keys = sent.keys.concat(unsent.map(key)); PROPS_.setProperty('UKEOI_SENT', JSON.stringify(sent)); }
+      return;
+    }
     const m = ukeoiMessage_(fresh, all.filter(x => x.day.slice(0, 7) === today.slice(0, 7)), today);
     if (sendFlex_(adminIds, m.alt, m.bubble, m.text) > 0) {
-      sent.keys = sent.keys.concat(fresh.map(key));
+      sent.keys = sent.keys.concat(unsent.map(key));
       PROPS_.setProperty('UKEOI_SENT', JSON.stringify(sent));
     } else {
       PROPS_.setProperty('UKEOI_NEXT', String(now + 60 * 60000));

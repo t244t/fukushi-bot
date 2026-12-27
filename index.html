@@ -6274,7 +6274,7 @@ async function showUkeoi(){
   const draw = j => {
     const list = j.reports.filter(r => r.day.slice(0, 7) === ym), t = sum(list);
     const kinds = {};
-    list.forEach(r => r.lines.forEach(l => { const k = kinds[l.name] = kinds[l.name] || { n:0, qty:0, amount:0 }; k.n++; k.qty += l.qty || 0; k.amount += l.amount || 0; }));
+    list.filter(r => !r.dup).forEach(r => r.lines.forEach(l => { const k = kinds[l.name] = kinds[l.name] || { n:0, qty:0, amount:0 }; k.n++; k.qty += l.qty || 0; k.amount += l.amount || 0; }));
     const months = Array.from({ length:12 }, (_, i) => shift(j.fy + '-04', i)).filter(m => m <= now).reverse();
     const todayDone = j.reports.some(r => r.day === j.today && r.lines.length);
     const ySum = sum(j.reports);

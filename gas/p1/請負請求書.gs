@@ -94,6 +94,7 @@ function ukeoiInvDrafts_(reports, conf) {
     const hit = [];
     r.lines.forEach(l => {
       const d = drafts.find(x => x.client.kinds.indexOf(l.name) >= 0) || rest;
+      if (r.dup) { if (d && hit.indexOf(d) < 0) hit.push(d); return; }   // 二重送信の2件目は請求に入れない（注意書きだけ出す）
       if (!d) { left[l.name] = (left[l.name] || 0) + (l.amount || 0); return; }
       if (hit.indexOf(d) < 0) hit.push(d);
       if (l.amount == null) { d.notes.push({ day: r.day, t: l.name + '：金額が分からないため、請求に入っていません（記入：' + (l.raw || '空欄') + '）' }); return; }
