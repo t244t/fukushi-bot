@@ -400,6 +400,11 @@ body.kiosk .top,body.kiosk .nav{display:none!important}body.kiosk main.wrap{max-
 .ib-src{grid-column:1;font-size:12px;color:var(--g2);font-weight:700}.ib-d{grid-column:2;grid-row:1;font-size:12px;color:var(--sub);white-space:nowrap}
 .ib-t{grid-column:1/3;font-size:15px;line-height:1.45;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .ib-row.new .ib-t{font-weight:700}
+.ib-due{display:flex;align-items:stretch;background:var(--paper);border-bottom:1px solid var(--rule)}
+.ib-due .ib-row{flex:1;min-width:0;border-bottom:0}
+.ib-due .link{flex:none;padding:0 14px;font-size:13px;white-space:nowrap}
+.ib-left{font-size:12px;font-weight:700;border:1px solid currentColor;border-radius:99px;padding:0 8px;margin-right:6px;white-space:nowrap}
+.card.focus{outline:3px solid var(--brand);outline-offset:-3px}
 .ib-b{grid-column:1/3;font-size:13px;line-height:1.55;color:var(--sub);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .ib-more{display:block;text-align:center;padding:11px;font-size:14px;color:var(--brand);text-decoration:none;font-weight:700}
 .ib-new{font-size:12px;background:var(--g2);color:var(--on);border-radius:99px;padding:2px 9px}
@@ -1685,19 +1690,36 @@ function bandSchedule(){
 const inboxKey = () => 'fb_inbox_' + (isDemo() ? 'demo' : 'live');
 /* 天候・災害・感染症（すぐ知りたい）と、行政・関係機関からのお知らせ（読んでおく）を分けて出す。既読もそれぞれ */
 const IB_CATS = [
-  { key:'safe', title:'天候・災害・感染症', more:'#/info', max:2, color:'var(--warn)' },
+  { key:'safe', title:'天候・災害・感染症', more:'#/info', max:3, color:'var(--warn)' },
   { key:'gov',  title:'行政・関係機関からのお知らせ', more:'#/info', max:3, color:'var(--g2)' }
 ];
+/* 締切が7日以内のお知らせ。「済みにする」を押すか、締切を過ぎるまで出す（済みの記録はこの端末だけ） */
+let IB_FOCUS = null, IB_DUE_ALL = false;
+const ibKey = x => x.due + '|' + x.title;
+const ibLeft = due => Math.round((Date.parse(due) - Date.parse(jst().toISOString().slice(0, 10))) / 864e5);
+const ibDueSum = s => String(s || '').replace(/^締切：[^　]*(?:　|$)/, m => /[時:：]\d|時/.test(m.slice(3)) ? m : '');   // 締切は印で出すので、時刻つきのときだけ残す
+const ibOpen = x => `data-ibopen="${esc(JSON.stringify([x.view, x.date, x.ot || x.title]))}" href="#/info/${esc(x.view)}"`;
+function inboxDueHtml(list){
+  if (!list.length) return '';
+  const done = LS.get('fb_inbox_done', []), open = list.filter(x => !done.includes(ibKey(x))), hid = list.length - open.length;
+  const show = IB_DUE_ALL ? open : open.slice(0, 3), rest = open.length - show.length;
+  return `<div class="sec-title" style="display:flex;align-items:center;gap:8px">締切が近いお知らせ${open.length ? `<span class="ib-new" style="background:var(--err)">${open.length}件</span>` : ''}${hid ? `<button class="link" data-ibundo style="margin-left:auto;padding:0;min-height:0;font-size:13px">済み${hid}件を戻す</button>` : ''}</div>
+    <div class="ib">${show.map(x => { const n = ibLeft(x.due), c = n <= 1 ? 'var(--err)' : 'var(--warn)'; return `<div class="ib-due"><a class="ib-row" ${ibOpen(x)} style="border-left-color:${c}"><span class="ib-src" style="color:${c}"><span class="ib-left">${n <= 0 ? '本日締切' : 'あと' + n + '日'}</span>${Number(x.due.slice(5, 7))}/${Number(x.due.slice(8))}締切</span><span class="ib-t" style="font-weight:700">${esc(x.title)}</span>${ibDueSum(x.sum) ? `<span class="ib-b">${esc(ibDueSum(x.sum))}</span>` : ''}</a><button class="link" data-ibdone="${esc(ibKey(x))}" aria-label="${esc(x.title)}を済みにする">済みにする</button></div>`; }).join('')}
+    ${rest ? `<button class="link ib-more" data-ibmore style="width:100%">ほか${rest}件の締切を見る</button>` : open.length ? '' : '<div class="ib-more" style="color:var(--sub)">すべて済みにしました</div>'}</div>`;
+}
 function inboxHtml(j){
-  const all = (j && j.items) || [];
+  let all = (j && j.items) || [];
   if (!all.length) return '';
+  const dues = all.filter(x => x.due && ibLeft(x.due) >= 0 && ibLeft(x.due) <= 7).sort((a, b) => a.due.localeCompare(b.due) || b.ts - a.ts);
+  all = all.filter(x => !dues.includes(x) && !(x.due && ibLeft(x.due) < 0));      // 締切を過ぎたものは出さない
   return IB_CATS.map(c => {
     const items = all.filter(x => (x.cat || 'gov') === c.key).sort((a, b) => b.ts - a.ts);
-    if (!items.length) return '';
+    const due = c.key === 'gov' ? inboxDueHtml(dues) : '';
+    if (!items.length) return due;
     const seen = LS.get('fb_inbox_seen_' + c.key, LS.get('fb_inbox_seen', 0));
     const fresh = items.filter(x => x.ts > seen);
-    return `<div class="sec-title" style="display:flex;align-items:center;gap:8px">${c.title}${fresh.length ? `<span class="ib-new" style="background:${c.color}">${fresh.length}件 新着</span><button class="link" data-ibseen="${c.key}" style="margin-left:auto;padding:0;min-height:0;font-size:13px">既読にする</button>` : ''}</div>
-      <div class="ib ib-${c.key}">${fresh.slice(0, c.max).map(x => `<a class="ib-row new" href="#/info/${esc(x.view)}" style="border-left-color:${c.color}"><span class="ib-src" style="color:${c.color}">${esc(x.src)}</span><span class="ib-t">${esc(x.title)}</span>${x.sum ? `<span class="ib-b">${esc(x.sum)}</span>` : ''}<span class="ib-d">${esc(String(x.date).slice(5, 16))}</span></a>`).join('')}
+    return due + `<div class="sec-title" style="display:flex;align-items:center;gap:8px">${c.title}${fresh.length ? `<span class="ib-new" style="background:${c.color}">${fresh.length}件 新着</span><button class="link" data-ibseen="${c.key}" style="margin-left:auto;padding:0;min-height:0;font-size:13px">既読にする</button>` : ''}</div>
+      <div class="ib ib-${c.key}">${fresh.slice(0, c.max).map(x => `<a class="ib-row new" ${ibOpen(x)} style="border-left-color:${c.color}"><span class="ib-src" style="color:${c.color}">${esc(x.src)}</span><span class="ib-t">${esc(x.title)}</span>${x.sum ? `<span class="ib-b">${esc(x.sum)}</span>` : ''}<span class="ib-d">${esc(String(x.date).slice(5, 16))}</span></a>`).join('')}
       <a class="ib-more" href="${c.more}">${fresh.length > c.max ? `ほか${fresh.length - c.max}件の新着・` : fresh.length ? '' : '新着はありません　'}${c.key === 'safe' ? '天候・災害の情報を見る' : 'お知らせを見る'}</a></div>`;
   }).join('');
 }
@@ -1716,6 +1738,11 @@ async function loadInbox(){
 }
 function bindInbox(j){
   if (!j || !$('ibBox')) return;
+  const redraw = () => { $('ibBox').innerHTML = inboxHtml(j); bindInbox(j); };
+  $('ibBox').querySelectorAll('[data-ibopen]').forEach(a => a.onclick = () => { const [view, date, title] = JSON.parse(a.dataset.ibopen); IB_FOCUS = { view, date, title }; });
+  $('ibBox').querySelectorAll('[data-ibdone]').forEach(b => b.onclick = () => { LS.set('fb_inbox_done', LS.get('fb_inbox_done', []).concat(b.dataset.ibdone).slice(-60)); redraw(); });
+  $('ibBox').querySelectorAll('[data-ibundo]').forEach(b => b.onclick = () => { const ks = j.items.filter(x => x.due).map(ibKey); LS.set('fb_inbox_done', LS.get('fb_inbox_done', []).filter(k => !ks.includes(k))); redraw(); });
+  $('ibBox').querySelectorAll('[data-ibmore]').forEach(b => b.onclick = () => { IB_DUE_ALL = true; redraw(); });
   $('ibBox').querySelectorAll('[data-ibseen]').forEach(b => b.onclick = () => {
     const k = b.dataset.ibseen;
     LS.set('fb_inbox_seen_' + k, Math.max(0, ...j.items.filter(x => (x.cat || 'gov') === k).map(x => x.ts)));
@@ -4196,18 +4223,29 @@ async function showInfo(){
 async function showView(id){
   if (id === 'ukeoi') return showUkeoi();
   heatAll = false;
+  const focus = IB_FOCUS && IB_FOCUS.view === id ? IB_FOCUS : null; IB_FOCUS = null;
   const meta = (getViews() || []).find(v => v.id === id);
   setTop({ title: meta ? meta.title : (WORK_VIEWS[id] || '情報'), back:true });
   const token = viewToken;
   const cached = LS.get(viewKey(id), null);
-  if (cached) renderView(id, cached); else $('view').innerHTML = '<div class="empty">読み込んでいます…</div>';
+  if (cached) { renderView(id, cached); focusFeed(cached, focus); } else $('view').innerHTML = '<div class="empty">読み込んでいます…</div>';
   try {
     const j = await api({ app:'view', id });
     LS.set(viewKey(id), j);
-    if (token === viewToken && JSON.stringify(j) !== JSON.stringify(cached)) renderView(id, j);
+    if (token === viewToken && JSON.stringify(j) !== JSON.stringify(cached)) { renderView(id, j); focusFeed(j, focus); }
   } catch (e) {
     if (token === viewToken && !cached) $('view').innerHTML = `<div class="note err">${esc(e.message)}</div>`;
   }
+}
+
+/* ホームのお知らせから開いたとき、その1件まで動かして全文を開く */
+function focusFeed(data, f){
+  if (!f || data.kind !== 'feed') return;
+  const i = (data.items || []).findIndex(it => (it.date || '') === f.date && it.title === f.title), c = i >= 0 && $('c' + i);
+  if (!c) return;
+  c.classList.add('focus');
+  const b = c.querySelector('[data-open]'); if (b && !c.classList.contains('open')) b.click();
+  setTimeout(() => window.scrollTo(0, Math.max(0, c.getBoundingClientRect().top + window.scrollY - 76)), 0);
 }
 
 function renderView(id, data){

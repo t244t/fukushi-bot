@@ -5087,9 +5087,11 @@ function appView_(id) {
 
   // 本文は長すぎると重くなるので整えて短くする（全文は元のメールやページで）
   items.forEach(it => {
-    if (it.body && APP_INBOX_IDS_.indexOf(id) >= 0) it.sum = appFeedSum_(id, it.title, it.body, it.tag);   // ホームのお知らせに出す題名と要点
+    if (it.body && APP_INBOX_IDS_.indexOf(id) >= 0) it.sum = appFeedSum_(id, it.title, it.body, it.tag, it.date);   // ホームのお知らせに出す題名と要点
     if (it.body === FEED_SUM_NONE_) it.body = '';
-    if (it.body) it.body = it.body.replace(/[∞・]{6,}/g, '').replace(/[ \t　]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 900);
+    if (it.body && (id === 'shogai' || id === 'chingin')) it.body = feedMailBody_(it.body.replace(/\r\n?/g, '\n'));   // 転送の署名を外して、用件から始める
+    if (it.body) it.body = it.body.replace(/[∞・]{6,}/g, '').replace(/[ \t　]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+    if (it.body && it.body.length > 900) it.body = it.body.slice(0, 900) + '\n…（長いため、ここまで。続きは元のメールやページで）';
     delete it.dateTs;
   });
 
@@ -7865,15 +7867,31 @@ const APP_INBOX_IDS_ = ['disaster', 'kansen', 'shogai', 'chingin', 'weather', 'n
 // 天候・災害・感染症（すぐ知りたい）と、行政・関係機関からのお知らせ（読んでおく）に分けてホームに出す
 const APP_INBOX_CAT_ = { weather: 'safe', disaster: 'safe', kansen: 'safe', shogai: 'gov', chingin: 'gov', news: 'gov', pref: 'gov' };
 function appInbox_() {
-  const items = [];
+  const items = [], now = Date.now(), today = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd');
+  const soon = Utilities.formatDate(new Date(now + 7 * 864e5), 'Asia/Tokyo', 'yyyy-MM-dd');
   APP_INBOX_IDS_.forEach(id => {
     try {
       const v = appViewCached_(id);
-      (v.items || []).slice(0, 6).forEach((it, i) => items.push({ view: id, cat: APP_INBOX_CAT_[id] || 'gov', src: v.title, i: i, title: String((it.sum && it.sum.t) || it.title || '').slice(0, 80), sum: (it.sum && it.sum.s) || '', date: it.date || '', ts: appInboxTs_(it.date) }));
+      const all = (v.items || []).map((it, i) => { const m = it.sum || {}; return { view: id, cat: APP_INBOX_CAT_[id] || 'gov', src: v.title, i: i, ot: String(it.title || ''), title: String(m.t || it.title || '').slice(0, 80), sum: m.s || '', due: m.due || '', k: m.k || '', prev: m.prev || '', date: it.date || '', ts: appInboxTs_(it.date) }; });
+      let list = all;
+      if (id === 'weather') {
+        // 種類ごとに一番新しいものだけ（36時間以内。無ければ一番新しい1件）。別の名前の情報に引き継がれた古い情報も外す
+        const seen = {};
+        list = all.filter(x => { const k = x.k || x.ot; if (seen[k]) return false; seen[k] = 1; if (x.prev) seen[x.prev] = 1; return true; });
+        const near = list.filter(x => now - x.ts < 36 * 3600e3);
+        list = near.length ? near : list.slice(0, 1);
+      } else if (id === 'shogai' || id === 'chingin') {
+        const seen = {};   // 再送・訂正・期限延長は、新しい方だけ
+        list = all.filter(x => { if (!x.k) return true; if (seen[x.k]) return false; seen[x.k] = 1; return true; });
+      }
+      // 新しい6件に加えて、締切が7日以内のものは少し前に届いたものでも出す
+      list.filter((x, n) => n < 6 || (x.due && x.due >= today && x.due <= soon)).forEach(x => { delete x.k; delete x.prev; items.push(x); });
     } catch (e) {}
   });
   items.sort((a, b) => b.ts - a.ts);
-  return { items: items.filter(x => x.cat === 'safe').slice(0, 10).concat(items.filter(x => x.cat === 'gov').slice(0, 10)) };
+  const isDue = x => x.due && x.due >= today && x.due <= soon;
+  const gov = items.filter(x => x.cat === 'gov');
+  return { items: items.filter(x => x.cat === 'safe').slice(0, 10).concat(gov.filter(isDue).slice(0, 12), gov.filter(x => !isDue(x) && !(x.due && x.due < today)).slice(0, 10)) };
 }
 function appInboxTs_(d) {
   const m = String(d || '').match(/(\d{4})\D(\d{1,2})\D(\d{1,2})(?:\D+(\d{1,2}):(\d{2}))?/);

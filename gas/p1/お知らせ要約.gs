@@ -9,12 +9,12 @@ const FEED_SUM_NONE_ = '－';     // 「読んだが説明文が無かった」�
 const feedHalf_ = s => String(s || '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
 const feedCut_ = (s, n) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 
-/** { t: 題名（空ならもとの題名）, s: 要点 } */
-function appFeedSum_(id, title, raw, tag) {
+/** { t: 題名（空ならもとの題名）, s: 要点, due: 締切, k: 同じ案件・同じ種類をまとめる鍵, prev: 引き継いだ前の情報 } */
+function appFeedSum_(id, title, raw, tag, date) {
   try {
     const text = feedHalf_(raw).replace(/\r\n?/g, '\n');
     if (id === 'weather') return feedSumWeather_(title, text);
-    if (id === 'shogai' || id === 'chingin') return feedSumMail_(title, text);
+    if (id === 'shogai' || id === 'chingin') return feedSumMail_(title, text, date);
     if (id === 'disaster') {
       const name = (text.match(/災害名称[：:]\s*([^\n]+)/) || [])[1] || (tag && tag !== '不明' ? tag : '');
       return { t: name ? feedCut_(name.trim() + '　被災状況の報告', 60) : '', s: feedCut_(title + (/被害がない場合でも/.test(text) ? '。被害がない場合も報告が必要です' : ''), 110) };
@@ -38,7 +38,7 @@ function feedSumWeather_(title, text) {
     const pack = list => ['特別警報', '警報', '注意報'].map(k => { const x = list.filter(n => n.endsWith(k) && !(k === '警報' && n.endsWith('特別警報'))).map(n => n.slice(0, -k.length)); return x.length ? x.join('・') + ' ' + k : ''; })
       .concat(list.filter(n => !/(警報|注意報)$/.test(n))).filter(Boolean).join('／');
     const head = on.length ? pack(on) : off.length ? pack(off) + ' を解除' : '';
-    return { t: head ? feedCut_(area + '：' + head, 80) : '', s: feedCut_((on.length && off.length ? '【解除】' + pack(off) + '　' : '') + gai.replace(/\n/g, ''), 130) };
+    return { k: '注警報' + area, t: head ? feedCut_(area + '：' + head, 80) : '', s: feedCut_((on.length && off.length ? '【解除】' + pack(off) + '　' : '') + gai.replace(/\n/g, ''), 130) };
   }
   // 気象情報：「福岡県気象解説情報（大雪）　第９号」→ 発表日時 → 見出し文
   const lines = text.split('\n').map(x => x.trim());
@@ -46,16 +46,39 @@ function feedSumWeather_(title, text) {
   if (i >= 0) {
     const rest = lines.slice(i + 1), j = rest.findIndex(x => /発表$/.test(x)), body = [];
     for (const x of rest.slice(j + 1)) { if (/^[［■]/.test(x)) break; if (x) body.push(x); else if (body.length) break; }
-    return { t: feedCut_(lines[i].replace(/\s+/g, ' '), 80), s: feedCut_(body.join(''), 130) };
+    const kind = x => x.replace(/\s+/g, '').replace(/第\d+号$/, ''), pv = text.replace(/\n/g, '').match(/「([^「」]+)」を引き継/);
+    return { k: kind(lines[i]), prev: pv ? kind(pv[1]) : '', t: feedCut_(lines[i].replace(/\s+/g, ' '), 80), s: feedCut_(body.join(''), 130) };
   }
-  return { t: '', s: feedCut_(lines.filter(x => x && !/^【.*】|https?:|^（/.test(x)).join('　'), 110) };
+  return { k: String(title).trim(), t: '', s: feedCut_(lines.filter(x => x && !/^【.*】|https?:|^（/.test(x)).join('　'), 110) };
 }
 
-function feedSumMail_(title, text) {
-  const t = String(title || '').replace(/^\s*((FW|FWD|RE|転送)\s*[:：]\s*)+/i, '').trim();
-  // 転送した人の署名・ヘッダー（Subject: まで）を外す
+/** 転送した人の署名・ヘッダー（Subject: まで）を外した本文 */
+function feedMailBody_(text) {
   const k = text.search(/^(Subject|件名)\s*[:：]/m);
-  if (k >= 0) { const r = text.slice(k), e = r.search(/\n[ \t　]*\n/); text = e >= 0 ? r.slice(e) : ''; }
+  if (k < 0) return text;
+  const r = text.slice(k), e = r.search(/\n[ \t　]*\n/);
+  return e >= 0 ? r.slice(e).trim() : text;
+}
+
+/** 「12/28(月)」「令和8年12月28日」「2026年12月31日」→ yyyy-MM-dd。年が無ければ、届いた日より後の一番近い年 */
+function feedYmd_(s, received) {
+  const m = feedHalf_(s).match(/(?:(令和|20)\s*(\d{1,2})\s*年\s*)?(\d{1,2})\s*[\/月.．]\s*(\d{1,2})/);
+  const r = String(received || '').match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/);
+  if (!m || !r || Number(m[3]) < 1 || Number(m[3]) > 12 || Number(m[4]) < 1 || Number(m[4]) > 31) return '';
+  const p = n => ('0' + Number(n)).slice(-2), md = p(m[3]) + '-' + p(m[4]);
+  if (m[1]) return (m[1] === '令和' ? 2018 + Number(m[2]) : 2000 + Number(m[2])) + '-' + md;
+  return (md >= p(r[2]) + '-' + p(r[3]) ? Number(r[1]) : Number(r[1]) + (Number(r[2]) - Number(m[3]) >= 6 ? 1 : 0)) + '-' + md;
+}
+
+function feedSumMail_(title, text, date) {
+  const t = String(title || '').replace(/^\s*((FW|FWD|RE|転送)\s*[:：]\s*)+/i, '').trim();
+  text = feedMailBody_(text);
+  // 締切：題名の「12/28(月)締切」を先に見て、無ければ本文の「■締切：」から
+  const DUE = /(\d{1,2}\s*[\/月.．]\s*\d{1,2}\s*日?)\s*(?:[(（][^)）]{1,4}[)）]|[㈪㈫㈬㈭㈮㈯㈰])?\s*(?:正午|午前|午後|AM|PM)?\s*(?:\d{1,2}[時:：]\d{0,2}分?)?\s*(?:まで|必着)?\s*(?:締切|締め切り|〆切|〆)/;
+  const th = feedHalf_(t), dm = th.match(DUE);
+  // 再送・訂正・期限延長は同じ案件とみなせるように、日付や前置きを外した題名を鍵にする
+  const rest = dm ? th.slice(dm.index + dm[0].length) : th.replace(/【?(再配信|再送|再案内|訂正|急募|リマインド)[^】]*】?/g, '');
+  const key = rest.replace(/[\s　*＊★※【】\[\]（）()「」|｜:：、。]/g, '');
   const start = /^[■□●○〇◎◆★☆▼▶・※【《［\[(（①-⑳\-*－―=_|｜]|^\d+[\s．.、)）]/;
   const lines = [];
   text.split('\n').map(x => x.replace(/[ \t　]+/g, ' ').trim()).forEach(x => {
@@ -94,8 +117,10 @@ function feedSumMail_(title, text) {
     }
     if (main) break;
   }
+  const df = facts.find(x => x[0] === '締切');
+  const due = feedYmd_(dm ? dm[1] : df ? df[1] : '', date);
   const f = facts.slice(0, 3).map(x => x[0] + '：' + x[1]).join('　');
-  return { t: t, s: [f, feedCut_(main || hyo, 80)].filter(Boolean).join('　') };
+  return { due: due, k: key.length >= 6 ? key : th, t: t, s: [f, feedCut_(main || hyo, 80)].filter(Boolean).join('　') };
 }
 
 /* ===== 福岡市・福岡県の新着：リンク先のページの最初の説明文 ===== */
