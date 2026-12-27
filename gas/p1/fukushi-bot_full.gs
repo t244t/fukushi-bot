@@ -5022,9 +5022,9 @@ const APP_VIEWS_ = [
   { id: 'stress', group: '学ぶ', title: 'ストレスチェック', sheet: 'ストレスチェック', kind: 'links',
     cols: { title: 'ソース', url: 'URL' } },
   { id: 'news', group: 'お知らせ', title: '福岡市の新着情報', sheet: 'news', kind: 'feed', limit: 40,
-    cols: { date: 'date', title: 'title', url: 'url' } },
+    cols: { date: 'date', title: 'title', url: 'url', body: '概要' } },
   { id: 'pref', group: 'お知らせ', title: '福岡県 障がい福祉課の新着', sheet: '福岡県障がい福祉課の新着', kind: 'feed', limit: 40,
-    cols: { date: '日付', title: '見出し', url: 'URL' } },
+    cols: { date: '日付', title: '見出し', url: 'URL', body: '概要' } },
   { id: 'shogai', group: 'お知らせ', title: '障がい福祉の連絡メール', sheet: '障がい連絡用', kind: 'feed', limit: 30,
     cols: { date: 'タイムスタンプ', title: '表題', body: '本文' } },
   { id: 'chingin', group: 'お知らせ', title: '賃金向上センター', sheet: '賃金向上センター', kind: 'feed', limit: 30,
@@ -5087,6 +5087,8 @@ function appView_(id) {
 
   // 本文は長すぎると重くなるので整えて短くする（全文は元のメールやページで）
   items.forEach(it => {
+    if (it.body && APP_INBOX_IDS_.indexOf(id) >= 0) it.sum = appFeedSum_(id, it.title, it.body, it.tag);   // ホームのお知らせに出す題名と要点
+    if (it.body === FEED_SUM_NONE_) it.body = '';
     if (it.body) it.body = it.body.replace(/[∞・]{6,}/g, '').replace(/[ \t　]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 900);
     delete it.dateTs;
   });
@@ -7867,7 +7869,7 @@ function appInbox_() {
   APP_INBOX_IDS_.forEach(id => {
     try {
       const v = appViewCached_(id);
-      (v.items || []).slice(0, 6).forEach((it, i) => items.push({ view: id, cat: APP_INBOX_CAT_[id] || 'gov', src: v.title, i: i, title: String(it.title || '').slice(0, 80), date: it.date || '', ts: appInboxTs_(it.date) }));
+      (v.items || []).slice(0, 6).forEach((it, i) => items.push({ view: id, cat: APP_INBOX_CAT_[id] || 'gov', src: v.title, i: i, title: String((it.sum && it.sum.t) || it.title || '').slice(0, 80), sum: (it.sum && it.sum.s) || '', date: it.date || '', ts: appInboxTs_(it.date) }));
     } catch (e) {}
   });
   items.sort((a, b) => b.ts - a.ts);
@@ -9044,7 +9046,7 @@ function T_fetchWeatherInfoEmails_v2() { appHbRun_('fetchWeatherInfoEmails_v2');
 function T_fetchDisabilityContactEmails_v2() { appHbRun_('fetchDisabilityContactEmails_v2'); }
 function T_fetchWageCenterEmails_v2() { appHbRun_('fetchWageCenterEmails_v2'); }
 function T_fetchAndNotifyDisasterInfo() { appHbRun_('fetchAndNotifyDisasterInfo'); }
-function T_saveRssData() { appHbRun_('saveRssData'); }
+function T_saveRssData() { appHbRun_('saveRssData'); try { appFeedSumFillAll_(); } catch (e) { Logger.log(e.message); } }
 function T_appPrefNewsCheck() { appHbRun_('appPrefNewsCheck'); }
 function T_appGimuCheck() { appHbRun_('appGimuCheck'); }
 function T_appTrafficCheck() { appHbRun_('appTrafficCheck'); appHbRun_('notifyTodaysTaskDaily'); }
