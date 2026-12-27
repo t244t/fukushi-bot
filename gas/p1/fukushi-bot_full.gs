@@ -4231,7 +4231,13 @@ function appApi_(e) {
       case 'sougeiDel':     admin(); res = appSougeiDel_(p.id || ''); break;
       case 'sougeiAuto':    admin(); res = appSetupSougeiTrigger(String(p.off) === '1'); break;
       case 'kioskSetup':    admin(); res = appKioskSetup_(String(p.reset) === '1'); break;
-      case 'inbox':         res = appInbox_(); break;
+      case 'inbox':         res = appInbox_(); try { res.notes = noteHome_(me, p.as); } catch (e) {} break;   // 申し送りを使えない人には、数を返さない
+      case 'notes':         res = appNotes_(me, p); break;
+      case 'noteAdd':       res = appNoteAdd_(me, p, body('data') || {}, body('files') || []); break;
+      case 'noteRead':      res = appNoteRead_(me, p); break;
+      case 'noteTodo':      res = appNoteTodo_(me, p); break;
+      case 'noteDel':       res = appNoteDel_(me, p); break;
+      case 'noteImg':       res = appNoteImg_(me, p); break;
       case 'infection':     res = appInfection_(String(p.fresh) === '1'); break;
       case 'roster':        admin(); res = appRoster_(); break;
       case 'rosterRow':     admin(); res = appRosterRow_(p.rk || p.key, p.name); break;

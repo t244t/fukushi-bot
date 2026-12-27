@@ -404,6 +404,22 @@ body.kiosk .top,body.kiosk .nav{display:none!important}body.kiosk main.wrap{max-
 .ib-due .ib-row{flex:1;min-width:0;border-bottom:0}
 .ib-due .link{flex:none;padding:0 14px;font-size:13px;white-space:nowrap}
 .ib-left{font-size:12px;font-weight:700;border:1px solid currentColor;border-radius:99px;padding:0 8px;margin-right:6px;white-space:nowrap}
+/* 申し送りノート */
+.nt-home{display:block;background:var(--paper);border-radius:var(--r-m);border-left:5px solid var(--brand);margin:12px 0 0;overflow:hidden}
+.nt-home a{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;padding:12px 14px}
+.nt-home a+a{border-top:1px solid var(--rule);padding:9px 14px;font-size:14px}
+.nt-home .tx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nt-b{flex:none;font-size:12px;font-weight:700;border-radius:99px;padding:2px 9px;color:var(--on);background:var(--brand);white-space:nowrap}
+.nt-b.err{background:var(--err)}.nt-b.warn{background:var(--warn)}.nt-b.off{background:var(--soft);color:var(--sub)}
+.nt{background:var(--paper);border-radius:var(--r-m);padding:14px 16px;margin-bottom:12px;border-left:5px solid var(--rule)}
+.nt.un{border-left-color:var(--brand)}.nt.ug{border-left-color:var(--err)}
+.nt-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;color:var(--sub)}.nt-h b{color:var(--ink);font-size:14px}
+.nt-x{white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:1.7;margin:6px 0 0}
+.nt-r{border-left:3px solid var(--rule);margin:10px 0 0 4px;padding:2px 0 2px 12px}
+.nt-ok{font-size:13px;color:var(--sub);margin-top:10px;line-height:1.6}
+.nt-a{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.nt-a .btn{min-height:44px;padding:0 14px;font-size:14px}
+.nt-ph{display:block;max-width:100%;border-radius:var(--r-s);margin-top:8px}
+textarea.nt-in{width:100%;min-height:130px;font:inherit;font-size:16px;line-height:1.6;padding:10px 12px;border:1px solid var(--rule);border-radius:var(--r-s);background:var(--paper);color:var(--ink);box-sizing:border-box}
 .card.focus{outline:3px solid var(--brand);outline-offset:-3px}
 .ib-b{grid-column:1/3;font-size:13px;line-height:1.55;color:var(--sub);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .ib-more{display:block;text-align:center;padding:11px;font-size:14px;color:var(--brand);text-decoration:none;font-weight:700}
@@ -771,6 +787,7 @@ function demoAttend(p){
             { date:'2026-10-28', state:'notice', inTime:'', outTime:'', workMin:0, awayMin:0, pickup:'', notes:['欠席（理由：通院のため）'], logs:[] }] };
 }
 async function demoApi(p){
+  if (/^note/.test(p.app)) return demoNotes(p);
   await new Promise(r => setTimeout(r, 250));
   if (p.app === 'kiroku') return { maxLevel:4, sheetUrl:'#', text:'【災害情報 11/4 08:20 確認】', line:{ name:'JR筑肥線', status:'遅延：大雨の影響で、一部列車に遅れが出ています。', at:'11/4 08:10' },
     areas:[{ name:'糸島市', level:'レベル4', warnings:'レベル4土砂災害危険警報、レベル2大雨注意報、強風注意報', rain1h:13.5, rain24h:102, reportAt:'11/4 07:34' }, { name:'福岡市（西区を含む）', level:'レベル3', warnings:'レベル3大雨警報、雷注意報', rain1h:5.5, rain24h:73.5, reportAt:'11/4 07:34' }] };
@@ -785,7 +802,7 @@ async function demoApi(p){
     today:[{ id:'a1', name:'峰 恭子', kind:'迎え', time:'08:30', place:'自宅（前原東）', staff:'小柳 孝則', on:true, sent:true, absent:false, days:'火水木金' }, { id:'a2', name:'松川 忠義', kind:'迎え', time:'08:45', place:'筑前前原駅', staff:'小柳 孝則', on:true, sent:false, absent:true, days:'水木' }, { id:'a3', name:'峰 恭子', kind:'送り', time:'15:30', place:'自宅（前原東）', staff:'大原 里奈', on:true, sent:false, absent:false, days:'火水木金' }],
     all:[{ id:'a1', name:'峰 恭子', kind:'迎え', time:'08:30', place:'自宅（前原東）', staff:'小柳 孝則', on:true, days:'火水木金' }, { id:'a3', name:'峰 恭子', kind:'送り', time:'15:30', place:'自宅（前原東）', staff:'大原 里奈', on:true, days:'火水木金' }, { id:'a2', name:'松川 忠義', kind:'迎え', time:'08:45', place:'筑前前原駅', staff:'小柳 孝則', on:true, days:'水木' }] };
   if (p.app === 'sougeiSave' || p.app === 'sougeiDel' || p.app === 'sougeiAuto') return { message:'（デモ）保存しました' };
-  if (p.app === 'inbox') { const t = Date.now(), C = { disaster:'safe', weather:'safe', kansen:'safe' }; return { items:[{ view:'disaster', src:'災害時情報共有（WAM）', title:'【福岡県】大雨による被害状況の報告について', date:'2026/11/04 09:12', ts:t - 3600e3 }, { view:'shogai', src:'障がい福祉の連絡メール', title:'令和8年度 報酬改定に関する説明会のご案内', date:'2026/11/03 16:40', ts:t - 864e5 }, { view:'chingin', src:'賃金向上センター', title:'共同受注の案件（清掃作業）のお知らせ', sum:'締切：11/10(火)　工賃：4000円（税込み）　場所：福岡市東区　この度、清掃のご依頼をいただいております。', date:'2026/11/02 10:05', ts:t - 2*864e5 }, { view:'weather', src:'天候・警報メール', title:'福岡地方：大雨・雷 注意報', sum:'福岡地方では、低い土地の浸水や落雷に注意してください。', date:'2026/11/01 06:30', ts:t - 3*864e5 }, { view:'news', src:'福岡市の新着情報', title:'障がい福祉サービス事業所向け研修の募集', date:'2026/10/31 13:00', ts:t - 4*864e5 }, { view:'pref', src:'福岡県 障がい福祉課の新着', title:'令和８年度集団指導について', date:'2026/09/04', ts:t - 5*864e5 }, { view:'weather', src:'天候・警報メール', title:'福岡県　強風注意報（糸島市）', date:'2026/11/08 05:40', ts:t - 3e6 }].map(x => ({ ...x, cat: C[x.view] || 'gov' })) }; }
+  if (p.app === 'inbox') { const t = Date.now(), C = { disaster:'safe', weather:'safe', kansen:'safe' }; return { notes:{ unread:1, urgent:1, todoN:1, todo:[{ id:'demonote0001', store:'ねぎぼうず', text:'冷蔵庫の温度が少し高めです（9℃）。午後にもう一度測って…' }], fresh:[] }, items:[{ view:'disaster', src:'災害時情報共有（WAM）', title:'【福岡県】大雨による被害状況の報告について', date:'2026/11/04 09:12', ts:t - 3600e3 }, { view:'shogai', src:'障がい福祉の連絡メール', title:'令和8年度 報酬改定に関する説明会のご案内', date:'2026/11/03 16:40', ts:t - 864e5 }, { view:'chingin', src:'賃金向上センター', title:'共同受注の案件（清掃作業）のお知らせ', sum:'締切：11/10(火)　工賃：4000円（税込み）　場所：福岡市東区　この度、清掃のご依頼をいただいております。', date:'2026/11/02 10:05', ts:t - 2*864e5 }, { view:'weather', src:'天候・警報メール', title:'福岡地方：大雨・雷 注意報', sum:'福岡地方では、低い土地の浸水や落雷に注意してください。', date:'2026/11/01 06:30', ts:t - 3*864e5 }, { view:'news', src:'福岡市の新着情報', title:'障がい福祉サービス事業所向け研修の募集', date:'2026/10/31 13:00', ts:t - 4*864e5 }, { view:'pref', src:'福岡県 障がい福祉課の新着', title:'令和８年度集団指導について', date:'2026/09/04', ts:t - 5*864e5 }, { view:'weather', src:'天候・警報メール', title:'福岡県　強風注意報（糸島市）', date:'2026/11/08 05:40', ts:t - 3e6 }].map(x => ({ ...x, cat: C[x.view] || 'gov' })) }; }
   if (p.app === 'infection') return { at:'11/4 15:00', url:'http://www.fihes.pref.fukuoka.jp/~idsc_fukuoka/idwr.html', items:[{ text:'インフルエンザの１定点医療機関当たり報告数が10.02となり、今後４週間以内に大きな流行が発生する可能性が高いとされる基準値：10を超えましたので、本日注意報を発表しました。', level:'注意報', name:'インフルエンザ' }, { text:'伝染性紅斑の警報は解除されました。', level:'解除', name:'伝染性紅斑' }] };
   if (p.app === 'roster') return { sheets:[{key:'staff',label:'スタッフ一覧',note:'LINE・一斉連絡・権限',only:''},{key:'users',label:'利用者管理',note:'受給者証などの期限',only:'利用者'},{key:'mail',label:'メールアドレスリスト',note:'会議の招待',only:''},{key:'kana',label:'ふりがな',note:'あいうえお順の並び',only:''}],
     people:[{name:'安部 法子',key:'安部法子',kana:'あべ のりこ',kubun:'利用者',store:'伊都国即売会',in:{staff:1,users:1,kana:1,punch:1},line:true,mail:false,active:true,miss:[]},
@@ -1697,6 +1714,137 @@ const IB_CATS = [
 let IB_FOCUS = null, IB_DUE_ALL = false;
 const ibKey = x => x.due + '|' + x.title;
 const ibLeft = due => Math.round((Date.parse(due) - Date.parse(jst().toISOString().slice(0, 10))) / 864e5);
+/* ===== 申し送りノート（スタッフ用） ===== */
+const noteAs = () => ME && ME.userId ? '' : LS.get('fb_note_as', '');
+function noteHomeHtml(n){
+  if (!n) return '';
+  if (n.pick) return `<div class="nt-home"><a href="#/notes"><span aria-hidden="true">📒</span><b class="tx">申し送りノート</b><span class="small">名前を選んで使う</span></a></div>`;
+  const row = (t, b, cls) => `<a href="#/notes/${esc(t.id)}"><span class="nt-b ${cls}">${b}</span><span class="tx">${esc(t.store)}　${esc(t.text || '（写真）')}</span></a>`;
+  return `<div class="nt-home"><a href="#/notes"><span aria-hidden="true">📒</span><b class="tx">申し送りノート</b>${n.unread ? `<span class="nt-b${n.urgent ? ' err' : ''}">未確認 ${n.unread}件</span>` : '<span class="nt-b off">未確認なし</span>'}</a>
+    ${(n.fresh || []).map(t => row(t, t.urgent ? '急ぎ' : '新しい', t.urgent ? 'err' : '')).join('')}${(n.todo || []).map(t => row(t, '対応待ち', 'warn')).join('')}${n.todoN > (n.todo || []).length ? `<a href="#/notes/todo"><span class="tx">ほか${n.todoN - n.todo.length}件の対応待ち</span></a>` : ''}</div>`;
+}
+const NT = { f:'', store:'', q:'', n:40, j:null, timer:0 };
+const noteId = () => Date.now().toString(36) + Array.from(crypto.getRandomValues(new Uint8Array(6)), b => (b % 36).toString(36)).join('');
+async function showNotes(arg){
+  setTop({ title:'申し送りノート', back:true });
+  if (!signedIn() || authError) { $('view').innerHTML = `<div class="note${authError ? ' err' : ''}">${esc(authError || 'LINEから開くと使えます。')}</div>`; return; }
+  NT.f = arg === 'todo' ? 'todo' : ''; NT.store = ''; NT.q = ''; NT.n = 40; NT.j = null;
+  const token = viewToken, only = arg && arg !== 'todo' ? arg : '';
+  $('view').innerHTML = '<div class="empty">読み込んでいます…</div>';
+  await loadNotes(token);
+  if (only && token === viewToken) { const el = $('nt_' + only); if (el) { el.classList.add('card', 'focus'); window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY - 76)); } }
+  clearInterval(NT.timer);
+  // 開いている間は1分ごとに新しい書き込みを見る（書いている途中・画面を見ていないときは見ない）
+  NT.timer = setInterval(() => { if (token !== viewToken) return clearInterval(NT.timer); if (document.hidden || $('bsheet').classList.contains('on') || document.activeElement === $('ntQ')) return; loadNotes(token, true); }, 60000);
+}
+async function loadNotes(token, quiet){
+  const key = [NT.f, NT.store, NT.q, NT.n].join('|');
+  try {
+    const j = await api({ app:'notes', f:NT.f, store:NT.store, q:NT.q, n:NT.n, as:noteAs() });
+    if (token !== viewToken || key !== [NT.f, NT.store, NT.q, NT.n].join('|')) return;
+    if (quiet && JSON.stringify(j) === JSON.stringify(NT.j)) return;
+    NT.j = j; drawNotes(token);
+  } catch (e) { if (token === viewToken && !quiet) { if (NT.j) toast(e.message, 4000); else $('view').innerHTML = `<div class="note err">${esc(e.message)}</div>`; } }
+}
+function notePick(list, token){
+  $('view').innerHTML = `<div style="padding-top:14px"><div class="box"><b>このパソコンで使う人を選んでください</b><div class="small" style="margin:6px 0 12px">だれが書いたか・確認したかを残すためです。名前には「（PC）」と付きます。</div>
+    <div class="chips">${list.map(x => `<button class="chip" data-as="${esc(x.id)}">${esc(x.name)}</button>`).join('') || '<span class="small">選べる管理者がいません。「スタッフ一覧」を確認してください。</span>'}</div></div></div>`;
+  $('view').querySelectorAll('[data-as]').forEach(b => b.onclick = () => { LS.set('fb_note_as', b.dataset.as); $('view').innerHTML = '<div class="empty">読み込んでいます…</div>'; loadNotes(token); });
+}
+function noteBody(x){
+  const link = esc(x.text).replace(/https?:\/\/[^\s<>&"'、。）」]+(?:&amp;[^\s<>&"'、。）」]+)*/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+  return `${x.text ? `<div class="nt-x">${link}</div>` : ''}${Array.from({ length: x.photos || 0 }, (_, i) => `<div><button class="link" data-ph="${esc(x.id)}" data-i="${i}">📷 写真${x.photos > 1 ? i + 1 : ''}を見る</button></div>`).join('')}`;
+}
+function drawNotes(token){
+  const j = NT.j;
+  if (j.pick) return notePick(j.pick, token);
+  const mine = x => x.mine || j.who.role === 'admin', md = a => Number(a.slice(5, 7)) + '/' + Number(a.slice(8, 10)) + a.slice(10);
+  const tab = (f, l, n) => `<button class="tab" role="tab" aria-selected="${NT.f === f}" data-f="${f}">${l}${n ? ` ${n}` : ''}</button>`;
+  const del = x => mine(x) ? `<button class="link" data-del="${esc(x.id)}" style="font-size:13px;margin-left:auto">消す</button>` : '';
+  const hadQ = document.activeElement === $('ntQ'), pos = hadQ ? $('ntQ').selectionStart : 0;
+  $('view').innerHTML = `<div style="padding-top:12px"><button class="btn p wide" id="ntNew">✏️ 申し送りを書く</button>
+    <div class="tabs mini" role="tablist" style="margin:12px 0">${tab('', 'すべて')}${tab('unread', '未確認', j.unread)}${tab('todo', '対応待ち', j.todo)}</div>
+    <label class="search" style="margin-top:0">${ICON.search}<input id="ntQ" type="search" placeholder="言葉・名前でさがす" aria-label="申し送りをさがす" value="${esc(NT.q)}"></label>
+    <select class="in" id="ntS" aria-label="店舗でしぼる" style="margin:8px 0 14px"><option value="">店舗：すべて</option>${['全店舗', ...j.stores].map(s => `<option value="${esc(s)}"${s === NT.store ? ' selected' : ''}>${esc(s === '全店舗' ? '「全店舗」あてだけ' : s)}</option>`).join('')}</select>
+    ${j.items.map(t => `<div class="nt${t.urgent && t.unread ? ' ug' : t.unread ? ' un' : ''}" id="nt_${esc(t.id)}">
+      <div class="nt-h">${t.unread ? '<span class="nt-b">未確認</span>' : ''}${t.urgent ? '<span class="nt-b err">急ぎ</span>' : ''}${t.todo === '必要' ? '<span class="nt-b warn">対応が必要</span>' : t.todo === '済' ? '<span class="nt-b off">対応済み</span>' : ''}<span class="nt-b off">${esc(t.store)}</span><b>${esc(t.name)}</b><span>${md(t.at)}</span>${del(t)}</div>
+      ${noteBody(t)}
+      ${t.replies.map(r => `<div class="nt-r"><div class="nt-h"><b>${esc(r.name)}</b><span>${md(r.at)}</span>${del(r)}</div>${noteBody(r)}</div>`).join('')}
+      <div class="nt-ok">${t.ok.length ? '✅ 確認：' + t.ok.map(x => esc(x.name)).join('、') : ''}${t.ok.length && t.ng.length ? '<br>' : ''}${t.ng.length ? '⬜ まだ：' + t.ng.map(esc).join('、') : ''}${!t.ok.length && !t.ng.length ? 'ほかに確認する人はいません' : ''}${t.todo === '済' && t.doneBy ? '<br>対応：' + esc(t.doneBy) : ''}</div>
+      <div class="nt-a">${t.unread ? `<button class="btn p" data-read="${esc(t.id)}" data-seen="${t.last}">確認しました</button>` : ''}<button class="btn s" data-reply="${esc(t.id)}">返信</button>${t.todo === '必要' ? `<button class="btn s" data-todo="${esc(t.id)}" data-done="1">対応済みにする</button>` : t.todo === '済' ? `<button class="btn s" data-todo="${esc(t.id)}" data-done="0">対応待ちに戻す</button>` : ''}</div></div>`).join('') || `<div class="empty">${NT.q || NT.store || NT.f ? 'あてはまる申し送りはありません。' : 'まだ申し送りはありません。'}</div>`}
+    ${j.more ? '<button class="btn s wide" id="ntMore">もっと前を見る</button>' : ''}
+    <div class="small" style="margin:12px 2px">${esc(j.who.name)} さんとして使っています。${j.admins.length ? '<button class="link" id="ntAs" style="padding:0;min-height:0">人を変える</button>' : ''}<br>利用者さんの画面には出ません。LINEで知らせるのは「急ぎ」だけです。</div></div>`;
+  const reload = () => loadNotes(token), all = s => $('view').querySelectorAll(s);
+  if (hadQ) { $('ntQ').focus(); try { $('ntQ').setSelectionRange(pos, pos); } catch (e) {} }
+  $('ntNew').onclick = () => noteWrite(null, token);
+  $('ntQ').oninput = () => { clearTimeout(NT.qt); NT.qt = setTimeout(() => { if (token !== viewToken || !$('ntQ')) return; NT.q = $('ntQ').value.trim(); NT.n = 40; reload(); }, 600); };
+  $('ntS').onchange = () => { NT.store = $('ntS').value; NT.n = 40; reload(); };
+  all('[data-f]').forEach(b => b.onclick = () => { NT.f = b.dataset.f; NT.n = 40; all('[data-f]').forEach(x => x.setAttribute('aria-selected', x === b)); reload(); });
+  if ($('ntMore')) $('ntMore').onclick = () => { NT.n += 40; reload(); };
+  if ($('ntAs')) $('ntAs').onclick = () => notePick(j.admins, token);
+  const act = (b, body, ok) => { b.disabled = true; apiPost({ ...body, as:noteAs() }).then(r => { toast(r.message); reload(); }).catch(e => { b.disabled = false; msgSheet('できませんでした', e.message); }); };
+  all('[data-read]').forEach(b => b.onclick = () => act(b, { app:'noteRead', id:b.dataset.read, seen:b.dataset.seen }));
+  all('[data-todo]').forEach(b => b.onclick = () => act(b, { app:'noteTodo', id:b.dataset.todo, done:b.dataset.done }));
+  all('[data-reply]').forEach(b => b.onclick = () => noteWrite(j.items.find(t => t.id === b.dataset.reply), token));
+  all('[data-del]').forEach(b => b.onclick = () => confirmSheet('消しますか？', 'みんなの画面から消えます。返信が付いているときは、返信も見えなくなります。', '消す', () => runAction(() => apiPost({ app:'noteDel', id:b.dataset.del, as:noteAs() }), reload), true));
+  all('[data-ph]').forEach(b => b.onclick = async () => {
+    b.disabled = true; b.textContent = '写真を読み込んでいます…';
+    try { const r = await api({ app:'noteImg', id:b.dataset.ph, i:b.dataset.i, as:noteAs() }); const im = new Image(); im.className = 'nt-ph'; im.alt = '申し送りの写真'; im.src = `data:${r.mime};base64,${r.b64}`; b.replaceWith(im); }
+    catch (e) { b.disabled = false; b.textContent = '📷 もう一度読み込む'; toast(e.message, 4000); }
+  });
+}
+/* 書く・返信する。送れなかったときは、書いた文も写真もそのまま残す。番号（id）は送り直しても同じなので、二重にならない */
+function noteWrite(parent, token){
+  const j = NT.j, id = noteId(), files = [], dk = 'fb_note_draft' + (parent ? '_' + parent.id : ''), dr = LS.get(dk, {}) || {};
+  openSheet(parent ? '返信する' : '申し送りを書く', `${parent ? `<div class="small" style="margin-bottom:8px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${esc(parent.name)}：${esc(parent.text || '（写真）')}</div>` : `<label class="small" for="nwS">あて先の店舗</label><select class="in" id="nwS" style="margin-bottom:10px"><option value="">選んでください</option>${['全店舗', ...j.stores].map(s => `<option${s === (dr.store || LS.get('fb_note_store', '')) ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select>`}
+    <label class="small" for="nwT">内容</label><textarea class="nt-in" id="nwT" maxlength="2000" placeholder="${parent ? '' : '例：午後の納品が30分遅れます。受け取りをお願いします。'}">${esc(dr.text || '')}</textarea>
+    ${parent ? '' : `<div class="chips" style="margin-top:10px"><button class="chip" id="nwTodo" aria-pressed="${!!dr.todo}" style="--gc:var(--warn)">対応が必要</button><button class="chip" id="nwUrg" aria-pressed="false" style="--gc:var(--err)">🔔 急ぎ（LINEで知らせる）</button></div>
+    <div class="small" style="margin-top:6px">「対応が必要」は、対応済みにするまでトップに出ます。LINEには内容を書かず、「急ぎの申し送りがある」とだけ知らせます。</div>`}
+    <div style="margin-top:10px"><label class="btn s" style="display:inline-grid;place-items:center;min-height:44px">📷 写真を付ける（3枚まで）<input type="file" id="nwF" accept="image/*" multiple style="position:absolute;opacity:0;width:1px;height:1px"></label><div id="nwP" style="display:flex;gap:8px;margin-top:8px"></div></div><div class="note err" id="nwE" hidden></div>`,
+    `<button class="btn s" id="nwNo">やめる</button><button class="btn p" id="nwOk" style="--gc:var(--brand);flex:1">${parent ? '返信する' : '書き込む'}</button>`);
+  setTimeout(() => { if ($('nwT')) $('nwT').focus(); }, 80);
+  const on = b => $(b) && $(b).getAttribute('aria-pressed') === 'true', err = m => { $('nwE').hidden = !m; $('nwE').textContent = m || ''; };
+  const keep = () => LS.set(dk, { text:$('nwT').value, store:parent ? '' : $('nwS').value, todo:on('nwTodo') });
+  $('nwT').oninput = keep;
+  if (!parent) { $('nwS').onchange = () => { keep(); err(''); }; ['nwTodo', 'nwUrg'].forEach(b => $(b).onclick = () => { $(b).setAttribute('aria-pressed', !on(b)); keep(); }); }
+  const pics = () => { $('nwP').innerHTML = files.map((f, i) => `<div style="text-align:center"><img src="${f.dataUrl}" alt="付ける写真${i + 1}" style="width:72px;height:72px;object-fit:cover;border-radius:8px"><br><button class="link" data-x="${i}" style="font-size:13px;padding:0">外す</button></div>`).join(''); $('nwP').querySelectorAll('[data-x]').forEach(b => b.onclick = () => { files.splice(Number(b.dataset.x), 1); pics(); }); };
+  $('nwF').onchange = async () => { const fs = [...$('nwF').files]; $('nwF').value = ''; err(fs.length + files.length > 3 ? '写真は3枚までです。' : ''); for (const f of fs.slice(0, 3 - files.length)) { try { files.push(await shrinkImage(f)); } catch (e) { err('写真を読み込めませんでした。別の写真で試してください。'); } } if ($('nwP')) pics(); };
+  $('nwNo').onclick = closeSheet;
+  $('nwOk').onclick = async () => {
+    const text = $('nwT').value.trim(), store = parent ? '' : $('nwS').value;
+    if (!parent && !store) return err('あて先の店舗を選んでください。');
+    if (!text && !files.length) return err('内容を書いてください。');
+    err(''); $('nwOk').disabled = true;
+    busyOn('書き込んでいます', files.length ? '写真を送っています。画面を閉じずにお待ちください。' : '画面を閉じずにお待ちください。');
+    try {
+      const r = await apiPost({ app:'noteAdd', as:noteAs(), data:JSON.stringify({ id, parent:parent ? parent.id : '', store, text, todo:on('nwTodo'), urgent:on('nwUrg') }), files:files.map(f => ({ b64:f.b64, mime:f.mime })) });
+      LS.del(dk); if (store) LS.set('fb_note_store', store);
+      closeSheet(); if (r.warn) msgSheet('書き込みました', r.message); else toast(r.message, 3200);
+      loadNotes(token);
+    } catch (e) { if ($('nwE')) { err(e.message + ' 書いた内容は残っています。もう一度押しても二重にはなりません。'); $('nwOk').disabled = false; } }
+    finally { busyOff(); }
+  };
+}
+let DEMO_NT = null;
+function demoNotes(p){
+  const now = Date.now(), at = t => new Date(t + 9 * 36e5).toISOString().slice(0, 16).replace('T', ' ').replace(/-/g, '/');
+  DEMO_NT = DEMO_NT || [
+    { id:'demonote0001', store:'ねぎぼうず', name:'見本 花子', mine:false, t:now - 36e5, text:'冷蔵庫の温度が少し高めです（9℃）。午後にもう一度測って、下がっていなければ業者に連絡をお願いします。', todo:'必要', urgent:true, unread:true, photos:0, ok:[], ng:['見本 太郎', '見本 次郎'], replies:[] },
+    { id:'demonote0002', store:'全店舗', name:'見本 太郎', mine:true, t:now - 864e5, text:'年末年始の営業時間の貼り紙を、28日までに入口へ貼ってください。', todo:'済', doneBy:'見本 次郎　12/26 10:15', urgent:false, unread:false, photos:0, ok:[{ name:'見本 花子' }], ng:['見本 次郎'], replies:[{ id:'demonote0003', name:'見本 次郎', mine:false, t:now - 8e7, text:'貼りました。', photos:0 }] }];
+  const d = p.data ? JSON.parse(p.data) : {}, x = DEMO_NT.find(n => n.id === p.id);
+  if (p.app === 'noteAdd') {
+    const n = { id:d.id, name:'見本 太郎', mine:true, t:now, text:d.text, photos:0 };
+    if (d.parent) DEMO_NT.find(q => q.id === d.parent).replies.push(n); else DEMO_NT.unshift({ ...n, store:d.store, todo:d.todo ? '必要' : '', urgent:d.urgent, unread:false, ok:[], ng:['見本 花子', '見本 次郎'], replies:[] });
+    return { message:'（デモ）書き込みました' };
+  }
+  if (p.app === 'noteRead') { x.unread = false; x.ok.push({ name:'見本 太郎' }); x.ng = x.ng.filter(n => n !== '見本 太郎'); return { message:'確認しました' }; }
+  if (p.app === 'noteTodo') { x.todo = p.done === '1' ? '済' : '必要'; x.doneBy = p.done === '1' ? '見本 太郎' : ''; return { message:'変えました' }; }
+  if (p.app === 'noteDel') { DEMO_NT = DEMO_NT.filter(n => n.id !== p.id); DEMO_NT.forEach(n => n.replies = n.replies.filter(r => r.id !== p.id)); return { message:'消しました' }; }
+  const out = n => ({ ...n, at:at(n.t), last:n.t, replies:(n.replies || []).map(r => ({ ...r, at:at(r.t) })) });
+  return { who:{ id:'me', name:'見本 太郎', role:'admin' }, admins:[], stores:['伊都国即売会', 'ねぎぼうず', 'ITOSHIMASHOP'], more:false, unread:DEMO_NT.filter(n => n.unread).length, todo:DEMO_NT.filter(n => n.todo === '必要').length,
+    items:DEMO_NT.filter(n => (!p.f || (p.f === 'todo' ? n.todo === '必要' : n.unread)) && (!p.store || n.store === p.store) && (!p.q || (n.text + n.name).includes(p.q))).map(out) };
+}
+
 const ibDueSum = s => String(s || '').replace(/^締切：[^　]*(?:　|$)/, m => /[時:：]\d|時/.test(m.slice(3)) ? m : '');   // 締切は印で出すので、時刻つきのときだけ残す
 const ibOpen = x => `data-ibopen="${esc(JSON.stringify([x.view, x.date, x.ot || x.title]))}" href="#/info/${esc(x.view)}"`;
 function inboxDueHtml(list){
@@ -1730,8 +1878,9 @@ function inboxBox(){
 async function loadInbox(){
   const token = viewToken;
   try {
-    const j = await api({ app:'inbox' });
+    const j = await api({ app:'inbox', as: noteAs() });
     LS.set(inboxKey(), j);
+    if (token === viewToken && $('ntBox')) $('ntBox').innerHTML = noteHomeHtml(j.notes);
     if (token === viewToken && $('ibBox')) { $('ibBox').innerHTML = inboxHtml(j); bindInbox(j); }
   } catch (e) {}
   if ($('ibBox')) bindInbox(LS.get(inboxKey(), null));
@@ -3300,7 +3449,7 @@ function route(){
   if (!page && !signedIn() && kioskKey()) { location.replace('#/kiosk'); return; }
   if (isMember() && !['attend', 'info', 'settings', 'book', 'manual'].includes(page)) { location.replace('#/attend'); return; }
   document.body.classList.toggle('member', isMember());
-  const navKey = page === 'attend' ? (isMember() ? 'attend' : 'home') : page === 'info' && WORK_VIEWS[arg] ? 'work' : (({ history:'drafts', stock:'contact', bosai: isMember() ? 'info' : 'contact', admin:'work', quarantine:'work', sougei:'work', eisei:'work', deadlines:'work', books:'work', book: isMember() ? 'attend' : 'work', records:'home', record:'home', manual: isMember() ? 'info' : 'contact' })[page] || page || 'home');
+  const navKey = page === 'attend' ? (isMember() ? 'attend' : 'home') : page === 'info' && WORK_VIEWS[arg] ? 'work' : (({ history:'drafts', notes:'contact', stock:'contact', bosai: isMember() ? 'info' : 'contact', admin:'work', quarantine:'work', sougei:'work', eisei:'work', deadlines:'work', books:'work', book: isMember() ? 'attend' : 'work', records:'home', record:'home', manual: isMember() ? 'info' : 'contact' })[page] || page || 'home');
   document.querySelectorAll('.nav a').forEach(a => a.setAttribute('aria-current', a.dataset.nav === navKey ? 'page' : 'false'));
   $('nav').hidden = page === 'form' || page === 'edit' || page === 'record' || page === 'done' || (page === 'contact' && arg === 'broadcast');
   document.body.classList.toggle('no-nav', $('nav').hidden);
@@ -3309,6 +3458,7 @@ function route(){
   if (page === 'record' || page === 'edit') { const k = arg.lastIndexOf('/'); return (page === 'record' ? showRecord : showEdit)(arg.slice(0, k), Number(arg.slice(k + 1))); }
   if (page === 'done') return showDone(arg);
   if (page === 'info') return arg ? showView(arg) : showInfo();
+  if (page === 'notes') return showNotes(arg);
   if (page === 'contact') return arg === 'broadcast' ? showBroadcast() : showContact();
   if (page === 'work') return showWork();
   if (page === 'stock') return showStock(arg);
@@ -3392,6 +3542,7 @@ async function showHome(){
     else if (ME && ME.name) html = html.replace('<div class="stat">', `<div class="stat">${esc(ME.name)} さん${isAdmin() ? '<span class="admin-mark">管理者</span>' : ''}<br>`);
     if (isDemo()) html += `<div class="note">デモ表示です。入力しても記録はされません。</div>`;
     if (!authError) html += attendStrip();
+    if (!authError && !isMember() && signedIn()) html += `<div id="ntBox">${noteHomeHtml((LS.get(inboxKey(), null) || {}).notes)}</div>`;
     html += mnEntry();
     if (!authError && !isMember() && signedIn()) html += inboxBox();
     html += `<label class="search">${ICON.search}<input id="q" type="search" placeholder="帳票をさがす（例：欠席、面談）" aria-label="帳票をさがす"></label>`;
@@ -4594,7 +4745,7 @@ async function showContact(){
   const v = $('view');
   if (!signedIn() || authError) { v.innerHTML = `<div class="note${authError ? ' err' : ''}">${esc(authError || 'LINEから開くと、安否の報告やイベントの出欠ができます。')}</div>`; return; }
   const viaLine = ME && ME.userId;
-  let html = '<div style="padding-top:12px"></div>' + mnEntry();
+  let html = '<div style="padding-top:12px"></div>' + mnEntry() + (isMember() ? '' : `<a class="list-item" href="#/notes" style="color:inherit;text-decoration:none;--gc:var(--brand);margin-top:12px"><div class="main"><div class="t">📒 申し送りノート</div><div class="m">スタッフ同士の連絡・確認した人・対応待ち</div></div>${ICON.chev}</a>`);
   if (viaLine) {
     html += `<div class="sec-title">安否を報告する</div><div class="box"><div class="small" style="margin-bottom:10px">災害時などに、今の状況を管理者へ知らせます。</div>
       <div class="sos">${['無事です','怪我あり','避難中','連絡不可'].map(o => `<button class="${ST_CLASS[o]}" data-sos="${o}">${o}</button>`).join('')}</div></div>`;
@@ -5440,7 +5591,7 @@ function drawerItems(){
     ['', '', [it('#/settings', '設定')]]
   ];
   return [
-    ['*', '', [it('#/attend', '出退勤', '出勤・退勤・連絡', '🕘'), it('#/', '記録する', '帳票の入力', '✏️'), it('#/work', 'やること', '', '✅')]],
+    ['*', '', [it('#/attend', '出退勤', '出勤・退勤・連絡', '🕘'), it('#/', '記録する', '帳票の入力', '✏️'), it('#/notes', '申し送り', 'スタッフ同士の連絡', '📒'), it('#/work', 'やること', '', '✅')]],
     ['記録', '📝', [it('#/drafts', '履歴・下書き', '送った記録・下書き'), it('#/info/ukeoi', '請負業務', '月別の集計と報告'), a ? it('#/info/mendan', '店舗面談の記録') : null]],
     ['利用者', '🧑‍🤝‍🧑', [it('#/deadlines', '期限・カレンダー'), it('#/sougei', '送迎の予定とアラーム', '送迎30分前に担当へ通知'), it('#/quarantine', '感染症の待機期間'),
       a ? it('#/admin/jusetsu', '重要事項説明書（署名）', '契約時にタッチ・マウスで署名') : null]],
@@ -6654,7 +6805,7 @@ $('view').innerHTML = '<div class="empty">準備しています…</div>';
 const GO_MAP = { ukeoi:'#/info/ukeoi', attend:'#/attend', home:'#/', deadlines:'#/deadlines', sougei:'#/sougei', contact:'#/contact', manual:'#/manual', info:'#/info', mybook:'#/mybook', records:'#/drafts',
   shelter:'#/info/shelter', stock:'#/stock', eisei:'#/eisei', quarantine:'#/quarantine',
   jisseki:'#/admin/jisseki', adattend:'#/admin/attend', kasan:'#/admin/kasan', gimu:'#/admin/gimu', roster:'#/admin/roster', health:'#/admin/health',
-  heatman:'#/info/heatman', bosai:'#/bosai', bag:'#/bosai/bag', pref:'#/info/pref' };
+  heatman:'#/info/heatman', bosai:'#/bosai', bag:'#/bosai/bag', notes:'#/notes', pref:'#/info/pref' };
 function takeGoFromUrl(){
   const sp = new URLSearchParams(location.search);
   let go = sp.get('go');
