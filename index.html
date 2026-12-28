@@ -584,6 +584,18 @@ body.pc .hl-list{display:grid;grid-template-columns:1fr 1fr}body.pc .hl-row:nth-
 .wk-leg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--sub);margin-top:6px}.wk-leg span{display:flex;align-items:center;gap:4px}
 .wk-list{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}.wk-it{display:flex;gap:8px;align-items:flex-start;padding:4px 0}.wk-it>b{margin-top:8px;flex:none}
 .js-imp summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}.js-imp summary .small{color:var(--sub)}.js-imp-t{overflow-x:auto;margin-top:8px}
+/* ===== 残業の見える化 ===== */
+.ot-nav{display:flex;align-items:center;gap:8px;margin:0 0 4px}.ot-nav b{flex:1;text-align:center;font-size:19px}.ot-nav .btn{min-width:52px;display:grid;place-items:center;text-decoration:none;color:var(--ink)}.ot-nav .off{opacity:.35}
+.pill.ot-p2{background:var(--err-bg);color:var(--err)}.pill.ot-p1{background:var(--warn-bg);color:var(--warn)}
+.ot-list{padding:4px 16px 12px}.ot-row{display:block;padding:12px 0;border-bottom:1px solid var(--rule);color:inherit;text-decoration:none}
+.ot-h{display:flex;align-items:baseline;gap:2px}.ot-v{margin-left:auto;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.ot-v small{font-size:12px;font-weight:400;color:var(--sub);margin-left:2px}
+.ot-track{display:block;position:relative;height:14px;margin:6px 0 2px;background:var(--soft);border-radius:0 4px 4px 0}.ot-track i,.ot-track u{position:absolute;top:0;bottom:0;border-radius:0 4px 4px 0}.ot-track i{left:0;background:var(--g2)}.ot-track u{background:var(--g2);opacity:.28}
+.ot-track em{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}.ot-why{display:block;font-size:13px;color:var(--sub);margin-top:4px}
+.ot-key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--sub);padding-top:10px}.ot-key span{display:flex;align-items:center;gap:5px}.ot-key i{width:14px;height:10px;border-radius:2px;background:var(--g2)}.ot-key .k2{opacity:.28}.ot-key .k3{width:2px;height:14px;background:var(--ink);border-radius:0}
+.at-tbl.ot-y{table-layout:auto;width:auto;min-width:100%;font-size:13px;overflow:visible}.at-tbl.ot-y th,.at-tbl.ot-y td{padding:8px 7px;white-space:nowrap;text-align:right}.at-tbl.ot-y th:first-child{position:sticky;left:0;z-index:1;background:var(--paper);text-align:left;color:var(--ink);font-size:13px}.at-tbl.ot-y thead a{color:var(--brand);display:block;padding:4px 0}.at-tbl.ot-y .cur a{font-weight:700;color:var(--ink)}.ot-o{color:var(--err)}
+.ot-read{font-size:14px;font-weight:700;min-height:24px;margin-bottom:8px}.ot-plot{position:relative;display:flex;gap:2px;height:130px;border-bottom:1px solid var(--rule)}.ot-plot button{flex:1;min-width:0;padding:0;border:0;background:transparent;display:flex;align-items:flex-end;justify-content:center}.ot-plot i{width:100%;max-width:24px;background:var(--g2);border-radius:4px 4px 0 0;opacity:.55}.ot-plot button[aria-pressed="true"] i{opacity:1}.ot-plot button[aria-pressed="true"]{background:var(--soft)}
+.ot-lim{position:absolute;left:0;right:0;border-top:2px dashed var(--sub);pointer-events:none;z-index:1}.ot-lim small{position:absolute;left:0;bottom:2px;font-size:11px;color:var(--sub);background:var(--paper);padding:0 3px}
+.ot-ax{display:flex;gap:2px;font-size:11px;color:var(--sub);margin-top:3px}.ot-ax span{flex:1;min-width:0;text-align:center;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -909,6 +921,8 @@ async function demoApi(p){
   if (p.app === 'deadlines' || p.app === 'deadlineSync') return { message:'（デモ）更新しました', people:[{ name:'山田 太郎', office:'あごら', staff:'神田', soon:2, items:[{ name:'受給者証支給終了', date:'2026/11/12', days:11 }, { name:'計画更新月', date:'2026/11/28', days:27 }, { name:'手帳有効期限', date:'2027/5/13', days:193 }] }, { name:'佐藤 花子', office:'木の実', staff:'松下', soon:0, items:[{ name:'暫定終了日', date:'2026/10/20', days:-12 }] }] };
   if (p.app === 'monthly') return { month:p.month, exists:true, head:['氏名','出勤日数','出勤時間','送迎回数','有給回数','欠勤回数','合計日数','合計出勤時間'], rows:[['峰 恭子','18','98.5','34','0','1','18','98.5','利用者',''],['松川 忠義','15','80.2','15','0','2','15','80.2','利用者','10/14 退勤なし'],['石橋 強','20','152.0','0','1','0','20','152.0','正社員','']], total:{ users:'33', hours:'178.7' }, message:'（デモ）集計しました' };
   if (['safetySend','safetyResend','safetyNotify','safetyReport','eventAnswer','eventSend','eventCreate','broadcast','meetingCreate','meetingCancel'].includes(p.app)) { await new Promise(r => setTimeout(r, 600)); return { message:'（デモ）完了しました' }; }
+  if (p.app === 'overtime') return demoOvertime(p.ym);
+  if (p.app === 'overtimeConf') { OT_DEMO = JSON.parse(p.conf); return { message:'（デモ）保存しました' }; }
   if (p.app === 'ukeoiYear') return demoUkeoi(p.fy);
   if (/^ukeoiInv/.test(p.app)) return demoUkeoiInv(p);
   if (p.app === 'view') return { id:p.id, title:(DEMO_VIEWS.find(v => v.id === p.id) || {}).title, ...(DEMO_VIEW[p.id] || { kind:'feed', items:[] }) };
@@ -3472,6 +3486,7 @@ function route(){
   if (page === 'mybook') { if (ME && ME.name) location.replace('#/book/' + encodeURIComponent(ME.name)); else location.replace('#/attend'); return; }
   if (page === 'books') return showBooks();
   if (page === 'book') return showBook(arg);
+  if (page === 'admin' && arg.split('/')[0] === 'overtime') return showOvertime(arg.split('/').slice(1).join('/'));
   if (page === 'admin' && arg === 'jisseki') return showJisseki();
   if (page === 'admin' && arg === 'jigai') return showJigai();
   if (page === 'admin' && arg.split('/')[0] === 'ukeoi-inv') return showUkeoiInv(arg.split('/')[1] || '');
@@ -5579,6 +5594,141 @@ function editBookRow(r){
 }
 
 
+/* ===== 残業の見える化（管理者）：もとは打刻と出勤簿。計算は gas/p1/残業管理.gs、上限の判定と表示はここ ===== */
+const OT = { shift: (ym, n) => new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1 + n, 1)).toISOString().slice(0, 7),
+  h: min => (Math.round(min / 6) / 10).toLocaleString('ja-JP', { minimumFractionDigits:1, maximumFractionDigits:1 }),
+  t: m => m == null ? '' : (m >= 1440 ? '翌' : '') + Math.floor(m % 1440 / 60) + ':' + ('0' + m % 60).slice(-2),
+  mon: ym => Number(ym.slice(5, 7)) + '月' };
+/** 1人の1か月を判定する。lv：2＝上限をこえた、1＝注意、0＝問題なし。時間は分 */
+function otJudge(p, j){
+  const c = j.conf, M = c.month * 60, Y = c.year * 60, z = { ot:0, hol:0, work:0, days:0, miss:0 }, at = q => p.m[q] || z;
+  const s = at(j.ym), fy = Array.from({ length:12 }, (_, i) => OT.shift(j.fy + '-04', i)).filter(q => q <= j.ym);
+  const year = fy.reduce((a, q) => a + at(q).ot, 0), over45 = fy.filter(q => at(q).ot > 45 * 60).length;
+  let avg = 0, avgN = 0;
+  for (let n = 2; n <= 6; n++) { let t = 0; for (let i = 0; i < n; i++) { const x = at(OT.shift(j.ym, -i)); t += x.ot + x.hol; } if (t / n > avg) { avg = t / n; avgN = n; } }
+  const dim = new Date(Date.UTC(Number(j.ym.slice(0, 4)), Number(j.ym.slice(5, 7)), 0)).getUTCDate(), day = Number(j.today.slice(8));
+  const proj = j.ym === j.today.slice(0, 7) && day >= 7 && day < dim ? s.ot / day * dim : 0;
+  const bad = [], warn = [], h = OT.h;
+  if (s.ot > M) bad.push(`残業が月の上限 ${c.month}時間を超えています（${h(s.ot)}時間）`);
+  if (s.ot + s.hol >= 6000) bad.push(`残業と休日労働の合計が月100時間以上です（${h(s.ot + s.hol)}時間）`);
+  if (avg > 4800) bad.push(`残業と休日労働の${avgN}か月平均が80時間を超えています（${h(avg)}時間）`);
+  if (year > Y) bad.push(`年度の残業が上限 ${c.year}時間を超えています（${h(year)}時間）`);
+  if (over45 > 6) bad.push(`月45時間を超えた月が年度で${over45}回です（6回まで）`);
+  if (s.ot <= M && proj > M) warn.push(`このペースだと月末に約${Math.round(proj / 60)}時間になります`);
+  else if (s.ot <= M && s.ot >= M * .8) warn.push(`月の上限まで あと${h(M - s.ot)}時間です`);
+  if (year <= Y && year >= Y * .8) warn.push(`年度の上限まで あと${h(Y - year)}時間です`);
+  if (over45 >= 5 && over45 <= 6) warn.push(`月45時間を超えた月が年度で${over45}回です（6回まで）`);
+  if (avg <= 4800 && avg >= 4200) warn.push(`残業と休日労働の${avgN}か月平均が${h(avg)}時間です（80時間まで）`);
+  return { s, year, over45, proj, bad, warn, lv: bad.length ? 2 : warn.length ? 1 : 0 };
+}
+const otPill = lv => lv ? `<span class="pill ot-p${lv}">${lv === 2 ? '⚠ 上限超え' : '△ 注意'}</span>` : '';
+let OT_DEMO = null;
+function demoOvertime(ym){
+  const today = jst().toISOString().slice(0, 10), now = today.slice(0, 7); ym = ym || now;
+  const fy = Number(ym.slice(5, 7)) >= 4 ? Number(ym.slice(0, 4)) : Number(ym.slice(0, 4)) - 1;
+  OT_DEMO = OT_DEMO || { month:45, year:360, week:40, rest:60, hol:-1, ex:[] };
+  const people = [['見本 一郎', 2.1], ['見本 二葉', 1.4], ['見本 三奈', .9], ['見本 四郎', .5], ['見本 五月', 0], ['見本 六助', .2]].map(([name, k], pi) => {
+    const m = {}, days = [];
+    for (let q = OT.shift(fy + '-04', -6); q <= now; q = OT.shift(q, 1)) for (let d = 1; d <= 31; d++) {
+      const D = q + '-' + ('0' + d).slice(-2), x = new Date(D + 'T00:00:00Z'); if (isNaN(x) || x.toISOString().slice(0, 10) !== D || D > today || [0, 6].includes(x.getUTCDay())) continue;
+      const r = { d:D, in:540, out:1080 + Math.max(0, Math.round(k * 4 + ((d * 7 + pi * 5 + Number(q.slice(5)) * 3) % 5 - 2) * (k ? 1.4 : 0))) * 15, rest:60, hol:0, src:'book' };
+      if (pi === 3 && d === 9) { r.out = null; r.miss = 'miss'; r.work = r.ot = r.rest = 0; } else if (D === today) { r.out = null; r.miss = 'now'; r.work = r.ot = r.rest = 0; } else { r.work = r.out - 600; r.ot = r.work - 480; }
+      const s = m[q] = m[q] || { ot:0, hol:0, work:0, days:0, miss:0 }; s.ot += r.ot; s.work += r.work; s.days++; if (r.miss === 'miss') s.miss++;
+      if (q === ym) days.push(r);
+    }
+    return { name, m, days };
+  });
+  return { ym, fy, today, conf:OT_DEMO, people };
+}
+async function showOvertime(arg){
+  if (!isAdmin()) { setTop({ title:'残業の見える化', back:true }); $('view').innerHTML = '<div class="note err">この画面は管理者だけが使えます。</div>'; return; }
+  const now = jst().toISOString().slice(0, 7), i = arg.indexOf('/'), who = i >= 0 ? arg.slice(i + 1) : '';
+  const a0 = i >= 0 ? arg.slice(0, i) : arg, ym = /^\d{4}-\d{2}$/.test(a0) && a0 <= now ? a0 : now;
+  setTop({ title: who ? who + 'さんの残業' : '残業の見える化', back:true });
+  const token = viewToken, key = 'fb_ot_' + (isDemo() ? 'demo_' : '') + ym, draw = j => who ? otPerson(j, who) : otList(j);
+  const cached = LS.get(key, null);
+  if (cached) draw(cached); else $('view').innerHTML = '<div class="empty">打刻から計算しています…</div>';
+  window.scrollTo(0, 0);
+  try {
+    const j = await api({ app:'overtime', ym });
+    LS.set(key, j);
+    if (token === viewToken && JSON.stringify(j) !== JSON.stringify(cached)) draw(j);
+  } catch (e) { if (token === viewToken) { if (cached) toast('最新の情報を読めませんでした'); else $('view').innerHTML = `<div class="note err">${esc(e.message)}</div>`; } }
+}
+const otNav = (j, who) => { const w = who ? '/' + encodeURIComponent(who) : '', last = j.ym >= j.today.slice(0, 7);
+  return `<div class="ot-nav"><a class="btn s" href="#/admin/overtime/${OT.shift(j.ym, -1)}${w}" aria-label="前の月">‹</a><b>${Number(j.ym.slice(0, 4))}年${OT.mon(j.ym)}</b>${last ? '<span class="btn s off" aria-hidden="true">›</span>' : `<a class="btn s" href="#/admin/overtime/${OT.shift(j.ym, 1)}${w}" aria-label="次の月">›</a>`}</div>`; };
+function otList(j){
+  const M = j.conf.month * 60, ex = j.conf.ex || [], h = OT.h;
+  const all = j.people.filter(p => !ex.includes(p.name)).map(p => Object.assign({ p }, otJudge(p, j)));
+  const list = all.filter(x => x.s.days).sort((a, b) => b.s.ot - a.s.ot || a.p.name.localeCompare(b.p.name, 'ja'));
+  const max = Math.max(M * 1.15, ...list.map(x => Math.max(x.s.ot, x.proj))), pc = v => (v / max * 100).toFixed(1) + '%';
+  const total = list.reduce((a, x) => a + x.s.ot, 0), n2 = list.filter(x => x.lv === 2).length, n1 = list.filter(x => x.lv === 1).length, miss = list.reduce((a, x) => a + x.s.miss, 0);
+  const months = Array.from({ length:12 }, (_, i) => OT.shift(j.fy + '-04', i)).filter(q => q <= j.today.slice(0, 7));
+  const heat = v => v ? `background:color-mix(in srgb,var(--g2) ${Math.min(45, 6 + v / M * 32).toFixed(0)}%,var(--paper))` : '';
+  $('view').innerHTML = `<div style="padding-top:12px">${otNav(j)}
+    <div class="counts" style="grid-template-columns:repeat(3,1fr)"><div style="background:var(--g2)"><b>${h(total)}</b><span>残業の合計（時間）</span></div><div style="background:${n2 ? 'var(--err)' : 'var(--g1)'}"><b>${n2}人</b><span>⚠ 上限超え</span></div><div style="background:${n1 ? 'var(--warn)' : 'var(--g1)'}"><b>${n1}人</b><span>△ 注意</span></div></div>
+    ${miss ? `<div class="note">退勤か出勤の打刻がない日が ${miss}日 あります。その日の残業は0で数えています。名前を押すと日付がわかります。</div>` : ''}
+    <div class="sec-title">一人ずつの残業（多い順）</div>
+    ${list.length ? `<div class="box ot-list">${list.map(x => `<a class="ot-row" href="#/admin/overtime/${j.ym}/${encodeURIComponent(x.p.name)}"><span class="ot-h"><b>${esc(x.p.name)}</b>${otPill(x.lv)}<span class="ot-v">${h(x.s.ot)}<small>時間</small></span></span>
+      <span class="ot-track"><i style="width:${pc(x.s.ot)}"></i>${x.proj > x.s.ot ? `<u style="left:${pc(x.s.ot)};width:${pc(x.proj - x.s.ot)}"></u>` : ''}<em style="left:${pc(M)}"></em></span>
+      ${x.lv ? `<span class="ot-why">${esc((x.bad[0] || x.warn[0]))}</span>` : ''}</a>`).join('')}
+      <div class="ot-key"><span><i class="k1"></i>残業</span>${list.some(x => x.proj > x.s.ot) ? '<span><i class="k2"></i>月末の見込み</span>' : ''}<span><i class="k3"></i>上限 ${j.conf.month}時間</span></div></div>` : '<div class="empty">この月のスタッフの打刻はありません。</div>'}
+    <div class="sec-title">${j.fy}年度の月別（時間）</div>
+    <div class="tscroll" id="otYear"><table class="at-tbl ot-y"><thead><tr><th>氏名</th>${months.map(q => `<th${q === j.ym ? ' class="cur"' : ''}><a href="#/admin/overtime/${q}" aria-label="${OT.mon(q)}を見る">${OT.mon(q)}</a></th>`).join('')}<th>合計</th></tr></thead><tbody>${all.filter(x => months.some(q => x.p.m[q])).map(x => { const y = months.reduce((a, q) => a + (x.p.m[q] ? x.p.m[q].ot : 0), 0);
+      return `<tr><th scope="row">${esc(x.p.name)}</th>${months.map(q => { const s = x.p.m[q], o = s && s.ot > M; return `<td class="n" style="${s ? heat(s.ot) : ''}">${s ? (o ? `<b class="ot-o">⚠${h(s.ot)}</b>` : h(s.ot)) : '–'}</td>`; }).join('')}<td class="n"><b${y > j.conf.year * 60 ? ' class="ot-o"' : ''}>${y > j.conf.year * 60 ? '⚠' : ''}${h(y)}</b></td></tr>`; }).join('')}</tbody></table></div>
+    <button class="btn s wide" id="otSet" style="margin-top:14px">設定（上限・休憩・対象の人）</button>
+    <div class="small" style="margin-top:12px">残業は、1日8時間・週${j.conf.week}時間を超えて働いた時間です（法律の数え方。週は日曜はじまり）。${j.conf.hol >= 0 ? `法定休日（${'日月火水木金土'[j.conf.hol]}曜）に働いた時間は、残業とは別に数えます。` : ''}休憩が空の日は、6時間を超えたら${j.conf.rest}分を引いています。打刻は15分単位に丸めた時刻なので、実際より短く出ることがあります。給与の計算に使う前に、出勤簿を確かめてください。</div></div>`;
+  $('otSet').onclick = () => otSettings(j);
+  const c = $('otYear').querySelector('th.cur'); if (c) $('otYear').scrollLeft = c.offsetLeft - 200;
+}
+/** 縦棒のグラフ。押すと、その棒の内容を上に出す */
+function otCols(id, items, limit, unit){
+  const top = Math.max(limit * 1.15 || 0, ...items.map(x => x.v), 60), pc = v => (v / top * 100).toFixed(1) + '%';
+  return `<div class="ot-chart" id="${id}"><div class="ot-read" aria-live="polite">${esc((items.find(x => x.on) || items[items.length - 1] || { tip:'' }).tip)}</div>
+    <div class="ot-plot">${limit ? `<span class="ot-lim" style="bottom:${pc(limit)}"><small>${unit}</small></span>` : ''}${items.map(x => `<button type="button" data-tip="${esc(x.tip)}" aria-label="${esc(x.tip)}" aria-pressed="${!!x.on}"><i style="height:${x.v ? pc(x.v) : '0'}"></i></button>`).join('')}</div>
+    <div class="ot-ax">${items.map(x => `<span>${x.ax}</span>`).join('')}</div></div>`;
+}
+function otPerson(j, who){
+  const p = j.people.find(x => x.name === who), h = OT.h;
+  if (!p) { $('view').innerHTML = `<div style="padding-top:12px">${otNav(j, who)}<div class="empty">この年度の打刻はありません。</div></div>`; return; }
+  const x = otJudge(p, j), s = x.s, wd = d => '日月火水木金土'[new Date(d + 'T00:00:00Z').getUTCDay()], md = d => Number(d.slice(5, 7)) + '/' + Number(d.slice(8));
+  const months = Array.from({ length:12 }, (_, i) => OT.shift(j.fy + '-04', i));
+  const dim = new Date(Date.UTC(Number(j.ym.slice(0, 4)), Number(j.ym.slice(5, 7)), 0)).getUTCDate(), by = {};
+  p.days.forEach(r => by[r.d] = r);
+  const dayItems = Array.from({ length:dim }, (_, i) => { const d = j.ym + '-' + ('0' + (i + 1)).slice(-2), r = by[d];
+    return { v: r ? r.ot : 0, ax: i === 0 || (i + 1) % 5 === 0 ? i + 1 : '', tip: `${md(d)}（${wd(d)}）　${!r ? '勤務なし' : r.miss ? (r.miss === 'now' ? '勤務中' : '打刻もれ') : `残業 ${h(r.ot)}時間（${OT.t(r.in)}〜${OT.t(r.out)}）`}` }; });
+  const peak = dayItems.reduce((a, b) => b.v > a.v ? b : a, dayItems[0]); peak.on = true;
+  $('view').innerHTML = `<div style="padding-top:12px">${otNav(j, who)}
+    <div class="counts" style="grid-template-columns:repeat(3,1fr)"><div style="background:${s.ot > j.conf.month * 60 ? 'var(--err)' : 'var(--g2)'}"><b>${h(s.ot)}</b><span>この月の残業（時間）</span></div><div style="background:${x.year > j.conf.year * 60 ? 'var(--err)' : 'var(--g2)'}"><b>${h(x.year)}</b><span>年度の累計／${j.conf.year}</span></div><div style="background:var(--g2)"><b>${x.over45}回</b><span>45時間超の月／6回</span></div></div>
+    ${x.bad.map(t => `<div class="note err">⚠ ${esc(t)}</div>`).join('')}${x.warn.map(t => `<div class="note">△ ${esc(t)}</div>`).join('')}
+    <div class="sec-title">日ごとの残業</div><div class="box">${otCols('otD', dayItems, 0, '')}</div>
+    <div class="sec-title">${j.fy}年度の月ごとの残業</div><div class="box">${otCols('otM', months.map(q => ({ v: p.m[q] ? p.m[q].ot : 0, on: q === j.ym, ax: Number(q.slice(5)), tip: `${OT.mon(q)}　${p.m[q] ? `残業 ${h(p.m[q].ot)}時間${p.m[q].hol ? `・休日労働 ${h(p.m[q].hol)}時間` : ''}` : '記録なし'}` })), j.conf.month * 60, '上限 ' + j.conf.month + '時間')}</div>
+    <div class="sec-title">この月の打刻（${s.days}日・働いた時間 ${h(s.work)}時間）</div>
+    <div class="tscroll"><table class="at-tbl bk"><thead><tr><th>日</th><th>出勤</th><th>退勤</th><th>休憩</th><th>勤務</th><th>残業</th></tr></thead><tbody>${p.days.map(r => `<tr class="${r.miss === 'miss' ? 'miss' : ''}"><td class="n"><b>${Number(r.d.slice(8))}</b><span class="small">${wd(r.d)}</span></td><td class="n">${OT.t(r.in) || '<b>なし</b>'}</td><td class="n">${r.out == null ? (r.miss === 'now' ? '勤務中' : '<b>なし</b>') : (r.in != null && r.out < r.in ? '翌' : '') + OT.t(r.out)}</td><td class="n">${r.miss ? '' : r.rest + '分'}</td><td class="n">${r.miss ? '' : h(r.work)}</td><td class="n">${r.hol ? '休日 ' + h(r.hol) : r.ot ? `<b>${h(r.ot)}</b>${r.wk ? '<span class="small">週</span>' : ''}` : ''}</td></tr>`).join('') || '<tr><td colspan="6">この月の打刻はありません</td></tr>'}</tbody></table></div>
+    ${p.days.some(r => r.wk) ? `<div class="small" style="margin-top:6px">「週」は、週${j.conf.week}時間を超えた分を含む日です。</div>` : ''}
+    ${p.days.some(r => r.src === 'log') ? '<div class="small" style="margin-top:6px">この月には、打刻の記録だけから計算した日があります。出勤簿で直した時刻や休憩は入っていません。</div>' : ''}
+    ${j.ym === j.today.slice(0, 7) ? `<a class="btn s wide" style="display:grid;place-items:center;text-decoration:none;color:var(--ink);margin-top:14px" href="#/book/${encodeURIComponent(p.name)}">出勤簿を見る・時刻を直す</a>` : ''}</div>`;
+  $('view').querySelectorAll('.ot-chart').forEach(c => c.querySelectorAll('[data-tip]').forEach(b => { const f = () => { c.querySelector('.ot-read').textContent = b.dataset.tip; c.querySelectorAll('[data-tip]').forEach(o => o.setAttribute('aria-pressed', o === b)); }; b.onclick = f; b.onmouseenter = f; }));
+}
+function otSettings(j){
+  const c = j.conf, opt = (v, l, on) => `<option value="${v}"${on ? ' selected' : ''}>${l}</option>`;
+  openSheet('残業の設定', `
+    <div style="display:flex;gap:8px"><div style="flex:1"><label class="small" for="ot_m">月の上限（時間）</label><input class="in" id="ot_m" inputmode="decimal" value="${esc(c.month)}"></div><div style="flex:1"><label class="small" for="ot_y">年の上限（時間）</label><input class="in" id="ot_y" inputmode="decimal" value="${esc(c.year)}"></div></div>
+    <p class="small">36協定で決めた時間を入れます。法律の原則は月45時間・年360時間です。</p>
+    <div style="display:flex;gap:8px"><div style="flex:1"><label class="small" for="ot_r">標準の休憩（分）</label><input class="in" id="ot_r" inputmode="numeric" value="${esc(c.rest)}"></div><div style="flex:1"><label class="small" for="ot_w">週の法定時間</label><select class="in" id="ot_w">${opt(40, '40時間', c.week !== 44)}${opt(44, '44時間（特例）', c.week === 44)}</select></div></div>
+    <div style="margin-top:8px"><label class="small" for="ot_h">法定休日</label><select class="in" id="ot_h">${opt(-1, '決めない（休日労働を分けない）', c.hol < 0)}${[...'日月火水木金土'].map((d, i) => opt(i, d + '曜日', c.hol === i)).join('')}</select></div>
+    <div class="small" style="margin:14px 0 6px">残業を数える人（外すと一覧に出ません）</div><div class="chips" id="ot_p">${j.people.map(p => `<button type="button" class="chip mini" data-n="${esc(p.name)}" aria-pressed="${!(c.ex || []).includes(p.name)}">${esc(p.name)}</button>`).join('')}</div>`,
+    `<button class="btn s" id="otNo">やめる</button><button class="btn p" id="otOk" style="--gc:var(--brand)">保存する</button>`);
+  $('ot_p').querySelectorAll('[data-n]').forEach(b => b.onclick = () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'));
+  $('otNo').onclick = closeSheet;
+  $('otOk').onclick = () => {
+    const shown = j.people.map(p => p.name), conf = { month: $('ot_m').value.trim(), year: $('ot_y').value.trim(), rest: $('ot_r').value.trim(), week: Number($('ot_w').value), hol: Number($('ot_h').value),
+      ex: (c.ex || []).filter(n => !shown.includes(n)).concat([...$('ot_p').querySelectorAll('[aria-pressed="false"]')].map(b => b.dataset.n)) };
+    runAction(() => apiPost({ app:'overtimeConf', conf: JSON.stringify(conf) }), () => { if (location.hash.startsWith('#/admin/overtime')) route(); });
+  };
+}
+
+
 /* ===== サイドメニュー（三本線） ===== */
 /* サイドメニュー：使う場面ごとのカテゴリー。カテゴリーは開け閉めでき、開いている状態は覚える（今の画面のカテゴリーは自動で開く） */
 function drawerItems(){
@@ -5595,7 +5745,7 @@ function drawerItems(){
     ['記録', '📝', [it('#/drafts', '履歴・下書き', '送った記録・下書き'), it('#/info/ukeoi', '請負業務', '月別の集計と報告'), a ? it('#/info/mendan', '店舗面談の記録') : null]],
     ['利用者', '🧑‍🤝‍🧑', [it('#/deadlines', '期限・カレンダー'), it('#/sougei', '送迎の予定とアラーム', '送迎30分前に担当へ通知'), it('#/quarantine', '感染症の待機期間'),
       a ? it('#/admin/jusetsu', '重要事項説明書（署名）', '契約時にタッチ・マウスで署名') : null]],
-    a ? ['勤怠・実績', '📅', [it('#/admin/attend', '出退勤の一覧'), it('#/books', '出勤簿'), it('#/admin/jisseki', '実績記録のチェック', '手書きの実績記録を写真・PDFで読み取り'),
+    a ? ['勤怠・実績', '📅', [it('#/admin/attend', '出退勤の一覧'), it('#/books', '出勤簿'), it('#/admin/overtime', '残業の見える化', '上限までの残り・月末の見込み'), it('#/admin/jisseki', '実績記録のチェック', '手書きの実績記録を写真・PDFで読み取り'),
       it('#/admin/jigai', '施設外就労', '報告書・請求'), it('#/admin/ukeoi-inv', '請求書', '請負・施設外就労の作成と入金確認'), it('#/admin/monthly', '月別集計')]] : null,
     ['衛生', '🧼', [it('#/eisei', '衛生管理の記録', '店舗のHACCP・事業所の衛生')]],
     ['連絡', '📣', [it('#/contact', '連絡', '安否確認・行事・会議'), a ? it('#/contact/broadcast', '一斉連絡') : null]],
@@ -5796,6 +5946,7 @@ function showWork(){
     html += `<div class="sec-title">管理<span class="admin-mark">管理者</span></div>
       <a class="list-item" href="#/admin/attend" style="color:inherit;text-decoration:none;--gc:var(--g1)"><div class="main"><div class="t">出退勤の一覧</div><div class="m">日ごとの出勤・退勤・送迎・遅延欠席</div></div>${ICON.chev}</a>
       <a class="list-item" href="#/books" style="color:inherit;text-decoration:none;--gc:var(--g1)"><div class="main"><div class="t">出勤簿</div><div class="m">一人ずつの今月の出勤簿を見る・直す・PDF</div></div>${ICON.chev}</a>
+      <a class="list-item" href="#/admin/overtime" style="color:inherit;text-decoration:none;--gc:var(--g2)"><div class="main"><div class="t">残業の見える化</div><div class="m">一人ずつの残業・上限までの残り・月末の見込み</div></div>${ICON.chev}</a>
       <a class="list-item" href="#/admin/roster" style="color:inherit;text-decoration:none;--gc:var(--brand)"><div class="main"><div class="t">名簿の管理</div><div class="m">利用者・スタッフの登録、メール・LINE・ふりがなの確認</div></div>${ICON.chev}</a>
       <a class="list-item" href="#/admin/jusetsu" style="color:inherit;text-decoration:none;--gc:var(--g2)"><div class="main"><div class="t">重要事項説明書（署名）</div><div class="m">契約のとき、タッチ・マウスで署名 → 署名入りPDFを保存</div></div>${ICON.chev}</a>
       <a class="list-item" href="#/admin/gimu" style="color:inherit;text-decoration:none;--gc:var(--g4)"><div class="main"><div class="t">減算・義務のチェック</div><div class="m">虐待防止・身体拘束・BCP・感染症・情報公表の実施と期限</div></div>${ICON.chev}</a>

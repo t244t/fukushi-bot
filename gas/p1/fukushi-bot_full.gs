@@ -4205,6 +4205,8 @@ function appApi_(e) {
       case 'jigaiSheet':    admin(); res = appJigaiSheetData_(p.ym || ''); break;
       case 'bookRollover':  admin(); res = appBookRolloverAll_(p.ym || ''); break;
       case 'bookAuto':      admin(); appSetupBookTrigger(); res = { message: '毎月1日に自動で切り替えるようにしました' }; break;
+      case 'overtime':      admin(); res = appOvertime_(p.ym || ''); break;
+      case 'overtimeConf':  admin(); res = otConfSave_(body('conf') || {}); break;
       case 'bookPdf':       admin(); res = appBookPdfMake_(p.name || ''); break;
       case 'attendQr':      admin(); res = appAttendQr_(String(p.reset) === '1'); break;
       case 'attendSetOffice': admin(); res = appAttendSetOffice_(Number(p.lat), Number(p.lng), Number(p.radius) || 0); break;
@@ -6291,6 +6293,8 @@ function appBookRolloverSheet_(book, ym, name, type) {
   if (!isTpl && old && old !== ym) {
     try { appBookPdf_(book, name, type, old.replace('-', ''), old.replace('-', '') + '月分'); } catch (e) { Logger.log('月末PDF：' + e.message); }
   }
+  // 残業の集計用に、時刻と休憩を控えておく（残業管理.gs）
+  if (!isTpl && old && old !== ym && layout === 'staff') { try { otKeep_(book, name); } catch (e) { Logger.log('残業用控え：' + e.message); } }
   const [Y, M] = ym.split('-').map(Number);
   const days = new Date(Y, M, 0).getDate();
   book.getRange('A2').setValue(new Date(Y, M - 1, 1));
