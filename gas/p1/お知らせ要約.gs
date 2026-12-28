@@ -125,7 +125,9 @@ function feedSumMail_(title, text, date) {
 
 /* ===== 福岡市・福岡県の新着：リンク先のページの最初の説明文 ===== */
 function feedPageText_(html) {
-  let h = String(html).replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style|noscript|nav|header|footer|form|table|select)\b[\s\S]*?<\/\1>/gi, '\n');
+  let h = String(html).replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style|noscript|nav|header|footer|form|select|details)\b[\s\S]*?<\/\1>/gi, '\n');
+  for (let k = 0, b = ''; k < 10 && b !== h; k++) { b = h; h = h.replace(/<table\b(?:(?!<table\b)[\s\S])*?<\/table>/gi, '\n'); }   // 表の中の表は、内側から外す
+  h = h.replace(/目次\s*(?:<\/?(?:p|div|span|strong|b|h[1-6]|br)\b[^>]*>|&nbsp;|\s)*<(ol|ul)\b[\s\S]*?<\/\1>/gi, '\n');              // 「目次」とそのすぐ下の箇条書き
   const i = h.search(/<h1\b/i);
   if (i < 0) return '';
   h = h.slice(i).replace(/^<h1\b[\s\S]*?<\/h1>/i, '').replace(/<h[1-6]\b[\s\S]*?<\/h[1-6]>/gi, '\n')
@@ -133,7 +135,7 @@ function feedPageText_(html) {
     .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#(\d+);/g, (m, c) => String.fromCharCode(Number(c))).replace(/&amp;/g, '&');
   const lines = [];
   h.split('\n').map(x => x.replace(/[\s　]+/g, ' ').trim()).filter(Boolean).forEach(x => { const p = lines.length - 1; if (p >= 0 && /、$/.test(lines[p])) lines[p] += x; else lines.push(x); });
-  const ng = /^[※▸]|Adobe|JavaScript|ご意見|アンケート|お問い合わせください|ダウンロードしてください|ホームページ(管理者|全体)/i;
+  const ng = /^[※▸]|Adobe|JavaScript|ご意見|アンケート|お問い合わせください|ダウンロードしてください|ホームページ(管理者|全体)|必ずお読みください/i;
   const hit = lines.find(x => x.length >= 18 && /。/.test(x) && !ng.test(x));
   return hit ? feedCut_(feedHalf_(hit), 160) : '';
 }
@@ -151,7 +153,8 @@ function appFeedSumFillAll_() {
       if (iU < 0 || iD < 0) return;
       if (iS < 0) { iS = head.length; if (sh.getMaxColumns() <= iS) sh.insertColumnAfter(sh.getMaxColumns()); sh.getRange(1, iS + 1).setValue('概要'); }
       const ts = d => d instanceof Date ? d.getTime() : appInboxTs_(d);
-      sh.getRange(2, 1, sh.getLastRow() - 1, iS + 1).getValues().map((r, i) => ({ row: i + 2, url: String(r[iU]), ts: ts(r[iD]), sum: String(r[iS]) }))
+      sh.getRange(2, 1, sh.getLastRow() - 1, iS + 1).getValues().map((r, i) => ({ row: i + 2, url: String(r[iU]), ts: ts(r[iD]), sum: /※ ?必ずお読みください/.test(String(r[iS])) ? '' : String(r[iS]) }))   // 前に目次を拾ってしまったものは読み直す
+       
         .sort((a, b) => b.ts - a.ts).slice(0, 8).filter(x => !x.sum && /^https?:\/\/www\.(city\.fukuoka|pref\.fukuoka)\.lg\.jp\//.test(x.url)).forEach(x => {
           if (Date.now() - t0 > 60000) return;
           try {
